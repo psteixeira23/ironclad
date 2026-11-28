@@ -6,7 +6,7 @@
   "main": "install.js",
   "scripts": {
     "install-ironclad": "node install.js",
-    "test": "node test/smoke.test.js"
+    "test": "node test/smoke.test.js && node test/init.test.js && node test/selection.test.js"
   },
   "engines": {
     "node": ">=18"
