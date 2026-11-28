@@ -242,24 +242,40 @@ function promptHarnesses() {
   ].join('\n');
 
   return new Promise((resolve) => {
+    // rl.question's callback only fires on a 'line' event (an actual
+    // Enter keypress, even with empty text). If stdin closes first with
+    // no line at all (piped-in EOF, nothing written), that callback never
+    // fires; without this listener the promise would hang, or main()
+    // would read `answer` as undefined and silently exit after the
+    // prompt. `null` here means "no answer at all", not "empty answer".
+    let answered = false;
     rl.question(question, (answer) => {
+      answered = true;
       rl.close();
       resolve(answer.trim());
+    });
+    rl.on('close', () => {
+      if (!answered) resolve(null);
     });
   });
 }
 
+// `unknown` collects every comma-separated token that isn't a recognized
+// harness number, so the caller can warn instead of silently ignoring a
+// typo like "1,x".
 function parseSelection(answer) {
   const normalized = answer.toLowerCase();
-  if (normalized === '' || normalized === '4' || normalized.includes('all')) {
-    return { claude: true, copilot: true, codex: true };
+  if (normalized === '' || normalized === '4' || normalized === 'all') {
+    return { claude: true, copilot: true, codex: true, unknown: [] };
   }
 
-  const parts = normalized.split(',').map((p) => p.trim());
+  const parts = normalized.split(',').map((p) => p.trim()).filter((p) => p.length > 0);
+  const known = new Set(['1', '2', '3']);
   return {
     claude: parts.includes('1'),
     copilot: parts.includes('2'),
     codex: parts.includes('3'),
+    unknown: parts.filter((p) => !known.has(p)),
   };
 }
 
@@ -269,7 +285,18 @@ async function main() {
   log('');
 
   const answer = await promptHarnesses();
+  if (answer === null) {
+    log('');
+    log('No input received (stdin closed before an answer). Nothing installed.');
+    process.exitCode = 1;
+    return;
+  }
   const selection = parseSelection(answer);
+
+  if (selection.unknown.length > 0) {
+    log('');
+    log(`Warning: ignoring unrecognized entry: ${selection.unknown.join(', ')}`);
+  }
 
   installCanonicalContent();
   installBinCommand();
