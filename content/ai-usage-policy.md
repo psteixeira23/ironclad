@@ -140,7 +140,7 @@ not wasting the work itself:
   reprint of an unchanged file.
 - Do not echo the request back before answering it.
 
-Spend the saved effort where it matters: on the grounding above. Reading
+Spend the saved effort where it matters: on verification. Reading
 the real code to confirm a symbol exists is not waste, it is the point.
 Cheap on output, never cheap on verification.
 

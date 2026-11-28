@@ -12,7 +12,7 @@ Measured at `full`, the default through 1.6.2: quality barely moved (0.884 witho
 Ironclad is a portable engineering governance toolkit for AI coding agents: a consistent set of architecture, security, testing, and process rules in one place, with a thin, harness-specific adapter per AI coding tool, so the same standards apply everywhere without being rewritten per project or per tool. Two things put it in charge rather than just on the record:
 
 - **An intensity dial that governs how the agent works, not only which files it reads.** `core` (the default) plans and asks less, deferring to the escalation order in `ai-usage-policy.md`; `max` runs the alignment protocol on every non-trivial task and reviews its own output before calling anything done. The confirmation protocol for schema changes, new dependencies, and anything else irreversible holds the same at every level, see "Intensity levels" below.
-- **Installation that does not depend on the harness deciding to load it.** Automatic skill invocation is probabilistic: in the same measurement, an identical prompt made the skill read zero files in one repetition and ten in the next. `ironclad init` writes a short, deterministic reminder into the project's `CLAUDE.md` instead, so the standard is consulted every time, see "Getting started" below.
+- **Installation that does not depend on the harness deciding to load it.** Automatic skill invocation is probabilistic: in the same measurement, an identical prompt made the skill read ten files in one repetition and zero in the next. `ironclad init` writes a short, deterministic reminder into the project's `CLAUDE.md` instead, so the standard is consulted every time, see "Getting started" below.
 
 ## Support
 
@@ -69,7 +69,7 @@ Ironclad keeps the actual rules in one place, [`content/`](content/), and genera
   | `task-routing.md`     | Table mapping task type to which files to read.                                                                                               |
 
 - **`adapters/`**, per-harness templates that reference `content/` rather than copying it.
-- **`installer/`**, a cross-platform Node.js CLI that installs the adapters for the harness(es) you choose, at the global (machine-wide) scope, so they apply to every project on that machine.
+- **`installer/`**, a cross-platform Node.js CLI that installs the adapters for the harness(es) you choose, at the global, per-user scope (under the current user's home directory), so they apply to every project that user opens.
 - **`bin/ironclad`**, a small global command the installer copies into a per-platform bin directory; adding that directory to your `PATH` may need the manual step the installer prints, see "Getting started" below. Used for `ironclad init` and to check the installed version (`ironclad --version`).
 - **`VERSION`**, the single source of truth for the current version, bumped automatically by the `pre-push` git hook, see "Versioning" below.
 
@@ -85,6 +85,8 @@ Installation is exercised in CI on Linux, macOS, and Windows, see "Testing" belo
 
 ## Getting started
 
+Requires Node.js 18 or later.
+
 ```bash
 git clone https://github.com/psteixeira23/ironclad.git
 cd ironclad/installer
@@ -92,7 +94,7 @@ npm install
 node install.js
 ```
 
-The installer asks which harness(es) to set up and installs at the global scope. No project-specific configuration is required.
+The installer asks which harness(es) to set up (pressing Enter with no input installs all three, same as typing "4") and installs at the global scope. No project-specific configuration is required.
 
 If `ironclad --version` does not work afterward, the `ironclad` command's bin directory is not on your `PATH` yet. The installer prints the exact line to add (e.g. `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc` on macOS/Linux); run it, or open a new shell after adding it another way.
 
@@ -110,7 +112,7 @@ This writes a short, demarcated block into that project's `CLAUDE.md` (use `--pa
 ironclad --version
 ```
 
-Reports the version currently installed on this machine (from `~/.ironclad/VERSION`, written by the installer), not necessarily whatever this repository's checkout currently has. Re-run the installer after pulling changes to update it.
+Reports the version from `~/.ironclad/VERSION`, written by the installer; if that file is missing, it falls back to this repository's checkout's own `VERSION` instead, which may not match what the installer last wrote. Re-run the installer after pulling changes to make the installed copy current.
 
 ## Intensity levels
 
@@ -152,7 +154,7 @@ trades thoroughness for speed, never safety. See `content/intensity.md`.
 ## A measurement
 
 Three rounds, 100 executions, blind evaluation, pre-registered with a
-hash. Two separate findings, kept separate because they are not the
+hash. Four separate findings, kept separate because they are not the
 same effect:
 
 - **This content set made no detectable difference to quality**,
@@ -162,12 +164,15 @@ same effect:
   and a uniqueness constraint enforced at the database level. Both
   get cited here, what moved and what did not.
 - **`full` cost 2.03x more per execution** than no skill at all
-  ($0.4860 vs. $0.2394). `full` loads 6 to 12 files per task, floor
-  included (observed range from two of the three rounds, reprocessed;
-  not a guarantee); `core` loads the floor plus 1 task-specific file
-  by definition. That file-count gap is why `core` is the default
-  now, not the content cuts below, which are a separate, smaller
-  effect.
+  ($0.4860 vs. $0.2394). `full` loads 6 to 12 content files per task,
+  floor included (observed range from two of the three rounds,
+  reprocessed; not a guarantee; counts only the content files read,
+  not the `SKILL.md` loaded by the Skill tool itself). `core` loads
+  the floor plus one task-specific file per matching
+  `task-routing.md` row by definition (more than one for a task that
+  spans multiple topics). That file-count gap is why `core` is the
+  default now, not the content cuts below, which are a separate,
+  smaller effect.
 - **Automatic invocation is probabilistic, not a prompt-wording
   problem.** The same prompt made the skill read ten files in one
   repetition and zero in the next. `ironclad init` fixes this by
@@ -200,10 +205,11 @@ on Linux, macOS, and Windows, the hook test on Linux and macOS.
 
 Version bumps are automatic, based on Conventional Commits (see `content/commits.md`): a `fix` commit bumps the patch number, a `feat` commit bumps minor, and a breaking-change marker bumps major. This happens locally, in a `pre-push` git hook, not in CI.
 
-One-time setup per machine or fresh clone:
+One-time setup per machine or fresh clone, from the repository root
+(the three scripts are already executable in git, no `chmod` needed):
 
 ```bash
-chmod +x scripts/setup-git-hooks.sh .githooks/pre-push bin/ironclad
+cd ironclad  # skip if already at the repository root
 ./scripts/setup-git-hooks.sh
 ```
 

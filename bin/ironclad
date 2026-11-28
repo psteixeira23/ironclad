@@ -52,7 +52,12 @@ function upsertDemarcatedBlock(filePath, blockContent) {
 function runInit(args) {
   let targetDir = process.cwd();
   const pathFlagIdx = args.indexOf('--path');
-  if (pathFlagIdx !== -1 && args[pathFlagIdx + 1]) {
+  if (pathFlagIdx !== -1) {
+    if (!args[pathFlagIdx + 1]) {
+      console.error('Error: --path requires a directory argument.');
+      process.exitCode = 1;
+      return;
+    }
     targetDir = path.resolve(args[pathFlagIdx + 1]);
   }
 
