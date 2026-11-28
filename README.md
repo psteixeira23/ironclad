@@ -70,7 +70,7 @@ Ironclad keeps the actual rules in one place, [`content/`](content/), and genera
 
 - **`adapters/`**, per-harness templates that reference `content/` rather than copying it.
 - **`installer/`**, a cross-platform Node.js CLI that installs the adapters for the harness(es) you choose, at the global (machine-wide) scope, so they apply to every project on that machine.
-- **`bin/ironclad`**, a small global command the installer places on your `PATH`, currently used to check the installed version (`ironclad --version`).
+- **`bin/ironclad`**, a small global command the installer copies into a per-platform bin directory; adding that directory to your `PATH` may need the manual step the installer prints, see "Getting started" below. Used for `ironclad init` and to check the installed version (`ironclad --version`).
 - **`VERSION`**, the single source of truth for the current version, bumped automatically by the `pre-push` git hook, see "Versioning" below.
 
 ## Supported harnesses
@@ -93,6 +93,8 @@ node install.js
 ```
 
 The installer asks which harness(es) to set up and installs at the global scope. No project-specific configuration is required.
+
+If `ironclad --version` does not work afterward, the `ironclad` command's bin directory is not on your `PATH` yet. The installer prints the exact line to add (e.g. `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc` on macOS/Linux); run it, or open a new shell after adding it another way.
 
 For Claude Code, also run this inside each project where Ironclad should apply, so the skill is consulted deterministically instead of relying on automatic invocation, which is probabilistic:
 
