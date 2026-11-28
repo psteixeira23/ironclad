@@ -43,7 +43,10 @@ given, inferred from the confirmed entries immediately around it.
 - `content/ai-usage-policy.md`: the "Grounding and uncertainty" section
   (26 lines, 1,354 characters). Evidence: `G1_simbolos`, 72 of 72
   executions with no invented symbol, with or without the skill;
-  `A1_compila`, 26 of 26 in v2. The rule did not change the measured
+  `A1_compila`, 26 of 26 in v2 among the 28 runs that could compile
+  (2 excluded as `NA`: `T3` baseline rep1 and `T3` ironclad rep1, both
+  failed on a missing dependency in offline mode, not a code defect).
+  The rule did not change the measured
   outcome in either condition. `quality-gate.md` and
   `plan.md` updated to drop the now-stale cross-reference; the
   mechanical gate in `quality-gate.md` still catches an invented

@@ -25,14 +25,17 @@ skip security or data-protection rules.
 ## Levels
 
 **`core`** (default): the always-on floor, plus only the single most
-task-specific adjustable file from the matching `task-routing.md` row
+task-specific adjustable file from each matching `task-routing.md` row
 (for an API task, `backend.md` without its `architecture.md`
-companion). Lowest token cost, and the right default for ordinary
+companion; a task spanning more than one topic reads one file per
+matching row). Lowest token cost, and the right default for ordinary
 application work: measured at `full` (the previous default) across
 100 executions, this content set made no detectable difference to
-quality (0.884 vs. 0.904 without it, p = 0.44) while doubling cost per
-execution, because `full` loads 7 to 10 files per task where `core`
-loads 1.
+quality (0.884 without it vs. 0.904 with it, p = 0.44) while doubling
+cost per execution against no skill at all. `full` loads 6 to 12
+content files per task, floor included (observed range, not a
+guarantee; counts only the content files read, not the `SKILL.md`
+loaded by the Skill tool itself).
 
 **`full`:** the always-on floor, plus every adjustable file the
 matching `task-routing.md` row or rows point to. Select it deliberately
