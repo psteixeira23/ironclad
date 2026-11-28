@@ -56,12 +56,18 @@ function runInit(args) {
     targetDir = path.resolve(args[pathFlagIdx + 1]);
   }
 
-  const dir = skillDir();
-  let routingPath = path.join(dir, 'task-routing.md');
+  const routingPath = path.join(skillDir(), 'task-routing.md');
   if (!fs.existsSync(routingPath)) {
-    console.log(`Warning: ${routingPath} not found. Run the installer first.`);
-    console.log('Writing the block anyway, with the standard install path.');
+    console.error(`Error: ${routingPath} not found.`);
+    console.error('Run the installer with Claude Code selected first, then re-run `ironclad init`.');
+    process.exitCode = 1;
+    return;
   }
+
+  // CLAUDE.md is normally committed to the project, so the block must read
+  // the same for every user: the real home directory differs per machine,
+  // but every install puts the skill at the same path under it.
+  const displayPath = ['~', '.claude', 'skills', 'ironclad', 'task-routing.md'].join('/');
 
   const block = [
     IRONCLAD_START,
@@ -69,8 +75,8 @@ function runInit(args) {
     '## Ironclad',
     '',
     'Before writing or reviewing code in this project, read',
-    `\`${routingPath}\` and follow the files it points to for`,
-    'the task at hand.',
+    `\`${displayPath}\` (in your home directory) and follow the`,
+    'files it points to for the task at hand.',
     '',
     IRONCLAD_END,
   ].join('\n');

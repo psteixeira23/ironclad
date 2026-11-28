@@ -152,6 +152,21 @@ function renderTemplate(template) {
   return template.split('{{CONTENT_DIR}}').join(CONTENT_DEST);
 }
 
+// Templates carry maintainer-facing notes before the IRONCLAD START marker
+// (context for whoever edits the template). Only the marked block itself
+// is meant to land in the installed file; passing the whole template to
+// upsertDemarcatedBlock would write that preamble too, and since it sits
+// outside the markers, a later reinstall can't find and replace it, so it
+// duplicates on every run.
+function extractMarkedBlock(template) {
+  const startIdx = template.indexOf(IRONCLAD_START);
+  const endIdx = template.indexOf(IRONCLAD_END);
+  if (startIdx === -1 || endIdx === -1) {
+    throw new Error('template is missing IRONCLAD START/END markers');
+  }
+  return template.slice(startIdx, endIdx + IRONCLAD_END.length);
+}
+
 function upsertDemarcatedBlock(filePath, blockContent) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
 
@@ -182,7 +197,7 @@ function upsertDemarcatedBlock(filePath, blockContent) {
 function installCopilot() {
   const templatePath = path.join(ADAPTERS_DIR, 'copilot', 'instructions.md.template');
   const template = fs.readFileSync(templatePath, 'utf8');
-  const rendered = renderTemplate(template);
+  const rendered = renderTemplate(extractMarkedBlock(template));
 
   const targetPath = getCopilotInstructionsPath();
   upsertDemarcatedBlock(targetPath, rendered);
@@ -197,7 +212,7 @@ function installCopilot() {
 function installCodex() {
   const templatePath = path.join(ADAPTERS_DIR, 'codex', 'AGENTS.md.template');
   const template = fs.readFileSync(templatePath, 'utf8');
-  const rendered = renderTemplate(template);
+  const rendered = renderTemplate(extractMarkedBlock(template));
 
   const targetPath = path.join(os.homedir(), '.codex', 'AGENTS.md');
   const updated = upsertDemarcatedBlock(targetPath, rendered);
@@ -223,7 +238,7 @@ function promptHarnesses() {
     '  2) GitHub Copilot',
     '  3) OpenAI Codex',
     '  4) All',
-    'Enter one or more numbers separated by commas (e.g. "1,3"), or "4" for all: ',
+    'Enter one or more numbers separated by commas (e.g. "1,3"), "4" for all, or press Enter for all: ',
   ].join('\n');
 
   return new Promise((resolve) => {
@@ -253,15 +268,11 @@ async function main() {
   log('Engineering standards for AI coding agents');
   log('');
 
-  installCanonicalContent();
-  installBinCommand();
-
   const answer = await promptHarnesses();
   const selection = parseSelection(answer);
 
-  if (!selection.claude && !selection.copilot && !selection.codex) {
-    log('No valid harness selected. Nothing else to install.');
-  }
+  installCanonicalContent();
+  installBinCommand();
 
   if (selection.claude) installClaude();
   if (selection.copilot) installCopilot();
@@ -277,7 +288,9 @@ async function main() {
   if (selection.claude || selection.copilot || selection.codex) {
     log('\u2713 Ironclad installed successfully.');
   } else {
-    log('Ironclad installer finished, nothing was installed.');
+    log('No valid harness selected: only the canonical content and the');
+    log('`ironclad` command were refreshed (see summary above). Run the');
+    log('installer again and pick a harness to install its adapter.');
   }
   log('');
   log('Re-run this installer at any time to refresh content or add another harness.');
