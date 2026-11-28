@@ -112,7 +112,7 @@ This writes a short, demarcated block into that project's `CLAUDE.md` (use `--pa
 ironclad --version
 ```
 
-Reports the version from `~/.ironclad/VERSION`, written by the installer; if that file is missing, it falls back to this repository's checkout's own `VERSION` instead, which may not match what the installer last wrote. Re-run the installer after pulling changes to make the installed copy current.
+Reports the version from `~/.ironclad/VERSION`, written by the installer. If that file is missing, the installed `ironclad` command reports `unknown`; running `node bin/ironclad --version` from a checkout of this repository instead falls back to that checkout's own `VERSION`, which may not match what the installer last wrote. Re-run the installer after pulling changes to make the installed copy current.
 
 ## Intensity levels
 
@@ -129,10 +129,11 @@ guidance loads and how the agent works:
   this content set made no detectable difference to quality (0.884
   without it vs. 0.904 with it, p = 0.44, paired permutation test by
   task) while doubling cost per execution against no skill at all.
-  `full` loads 6 to 12 files per task, floor included (observed range
-  from two of the three rounds, reprocessed; not a guarantee); `core`
-  loads the floor plus 1 task-specific file by definition. See "A
-  measurement" below.
+  `full` loads 6 to 12 files in a task that actually consults the
+  skill, floor included (observed range from two of the three rounds,
+  reprocessed; not a guarantee, and automatic invocation does not
+  always consult it at all, see below); `core` loads the floor plus 1
+  task-specific file by definition. See "A measurement" below.
 - `full`: the floor plus every file a task maps to, with the standard
   planning and confirmation behavior. Select it deliberately for work
   whose architectural surface is wide enough that `core`'s single file
@@ -164,10 +165,12 @@ same effect:
   and a uniqueness constraint enforced at the database level. Both
   get cited here, what moved and what did not.
 - **`full` cost 2.03x more per execution** than no skill at all
-  ($0.4860 vs. $0.2394). `full` loads 6 to 12 content files per task,
-  floor included (observed range from two of the three rounds,
-  reprocessed; not a guarantee; counts only the content files read,
-  not the `SKILL.md` loaded by the Skill tool itself). `core` loads
+  ($0.4860 vs. $0.2394). `full` loads 6 to 12 content files in a task
+  that actually consults the skill, floor included (observed range
+  from two of the three rounds, reprocessed; not a guarantee; counts
+  only the content files read, not the `SKILL.md` loaded by the Skill
+  tool itself; the next finding below covers tasks that consult it
+  zero times). `core` loads
   the floor plus one task-specific file per matching
   `task-routing.md` row by definition (more than one for a task that
   spans multiple topics). That file-count gap is why `core` is the

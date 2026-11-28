@@ -55,8 +55,8 @@ successfully." line.
 ## Notes
 
 - No project-specific configuration is required; everything installs at
-  the user's home-directory scope, so it applies across every project on
-  the machine.
+  the current user's home-directory scope, so it applies across every
+  project that user opens (not other users on the same machine).
 - If you only want to refresh the canonical content copy without
   touching any harness's install, run the installer and answer with no
   valid harness number (or interrupt after the content copy step);
