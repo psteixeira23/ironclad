@@ -238,7 +238,7 @@ function promptHarnesses() {
     '  2) GitHub Copilot',
     '  3) OpenAI Codex',
     '  4) All',
-    'Enter one or more numbers separated by commas (e.g. "1,3"), or "4" for all: ',
+    'Enter one or more numbers separated by commas (e.g. "1,3"), "4" for all, or press Enter for all: ',
   ].join('\n');
 
   return new Promise((resolve) => {
@@ -268,15 +268,11 @@ async function main() {
   log('Engineering standards for AI coding agents');
   log('');
 
-  installCanonicalContent();
-  installBinCommand();
-
   const answer = await promptHarnesses();
   const selection = parseSelection(answer);
 
-  if (!selection.claude && !selection.copilot && !selection.codex) {
-    log('No valid harness selected. Nothing else to install.');
-  }
+  installCanonicalContent();
+  installBinCommand();
 
   if (selection.claude) installClaude();
   if (selection.copilot) installCopilot();
@@ -292,7 +288,9 @@ async function main() {
   if (selection.claude || selection.copilot || selection.codex) {
     log('\u2713 Ironclad installed successfully.');
   } else {
-    log('Ironclad installer finished, nothing was installed.');
+    log('No valid harness selected: only the canonical content and the');
+    log('`ironclad` command were refreshed (see summary above). Run the');
+    log('installer again and pick a harness to install its adapter.');
   }
   log('');
   log('Re-run this installer at any time to refresh content or add another harness.');
