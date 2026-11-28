@@ -23,43 +23,99 @@ function skillDir() {
   return path.join(os.homedir(), '.claude', 'skills', 'ironclad');
 }
 
-function upsertDemarcatedBlock(filePath, blockContent) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+function countOccurrences(haystack, needle) {
+  let count = 0;
+  let idx = haystack.indexOf(needle);
+  while (idx !== -1) {
+    count += 1;
+    idx = haystack.indexOf(needle, idx + needle.length);
+  }
+  return count;
+}
 
+// Throws instead of writing when the existing file has a marker that isn't
+// part of one matched START/END pair. Matching the first START to the
+// first END regardless of what put them there is how a user's own
+// unterminated "IRONCLAD START" (typed by hand, or copy-pasted) ends up
+// merged with a later `init` run's real END marker, deleting everything
+// the user wrote in between on the very next run.
+function upsertDemarcatedBlock(filePath, blockContent) {
   let existing = '';
   if (fs.existsSync(filePath)) {
     existing = fs.readFileSync(filePath, 'utf8');
   }
 
+  const startCount = countOccurrences(existing, IRONCLAD_START);
+  const endCount = countOccurrences(existing, IRONCLAD_END);
   const startIdx = existing.indexOf(IRONCLAD_START);
   const endIdx = existing.indexOf(IRONCLAD_END);
 
   let updated;
-  if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
+  if (startCount === 0 && endCount === 0) {
+    const separator = existing.length === 0 ? '' : existing.endsWith('\n') ? '\n' : '\n\n';
+    updated = existing + separator + blockContent + '\n';
+  } else if (startCount === 1 && endCount === 1 && endIdx > startIdx) {
     const before = existing.slice(0, startIdx);
     const after = existing.slice(endIdx + IRONCLAD_END.length);
     updated = before + blockContent + after;
-  } else if (existing.length > 0) {
-    const separator = existing.endsWith('\n') ? '\n' : '\n\n';
-    updated = existing + separator + blockContent + '\n';
   } else {
-    updated = blockContent + '\n';
+    throw new Error(
+      `${filePath} has an IRONCLAD START/END marker that isn't a single matched pair ` +
+      `(found ${startCount} START, ${endCount} END). Not touching the file: fix the ` +
+      'markers by hand first, so nothing written around them gets deleted.'
+    );
   }
 
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, updated, 'utf8');
 }
 
-function runInit(args) {
-  let targetDir = process.cwd();
-  const pathFlagIdx = args.indexOf('--path');
-  if (pathFlagIdx !== -1) {
-    if (!args[pathFlagIdx + 1]) {
-      console.error('Error: --path requires a directory argument.');
-      process.exitCode = 1;
-      return;
+// Returns { targetDir } on success, or { error } on a malformed/unknown
+// argument. Never falls through to a guessed default on anything it
+// doesn't recognize.
+function parseInitArgs(args) {
+  let pathValue = null;
+  let i = 0;
+  while (i < args.length) {
+    const arg = args[i];
+    if (arg === '--path') {
+      const value = args[i + 1];
+      if (!value || value.startsWith('--')) {
+        return { error: '--path requires a directory argument.' };
+      }
+      pathValue = value;
+      i += 2;
+    } else if (arg.startsWith('--path=')) {
+      pathValue = arg.slice('--path='.length);
+      if (!pathValue) {
+        return { error: '--path requires a directory argument.' };
+      }
+      i += 1;
+    } else {
+      return { error: `Unknown argument: ${arg}` };
     }
-    targetDir = path.resolve(args[pathFlagIdx + 1]);
   }
+
+  const targetDir = pathValue === null ? process.cwd() : path.resolve(pathValue);
+  if (pathValue !== null) {
+    if (!fs.existsSync(targetDir)) {
+      return { error: `--path directory does not exist: ${targetDir}` };
+    }
+    if (!fs.statSync(targetDir).isDirectory()) {
+      return { error: `--path is not a directory: ${targetDir}` };
+    }
+  }
+  return { targetDir };
+}
+
+function runInit(args) {
+  const parsed = parseInitArgs(args);
+  if (parsed.error) {
+    console.error(`Error: ${parsed.error}`);
+    process.exitCode = 1;
+    return;
+  }
+  const targetDir = parsed.targetDir;
 
   const routingPath = path.join(skillDir(), 'task-routing.md');
   if (!fs.existsSync(routingPath)) {
@@ -87,7 +143,13 @@ function runInit(args) {
   ].join('\n');
 
   const targetPath = path.join(targetDir, 'CLAUDE.md');
-  upsertDemarcatedBlock(targetPath, block);
+  try {
+    upsertDemarcatedBlock(targetPath, block);
+  } catch (err) {
+    console.error(`Error: ${err.message}`);
+    process.exitCode = 1;
+    return;
+  }
   console.log(`Ironclad block written to ${targetPath}`);
 }
 
