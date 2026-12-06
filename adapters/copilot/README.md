@@ -8,11 +8,11 @@ this adapter hardcoding one, see `installer/README.md`.
 Because this file loads at a global scope with no fixed project structure
 underneath it, the adapter does not rely on an unverified `@`-style
 relative import. It inlines the concise floor and a compact intensity
-rule. The installer renders the routing table from the marked section in
-`content/task-routing.md` and names the canonical `~/.ironclad/content/`
-directory once; route filenames are resolved relative to it. An agent with
-file-reading tools can use those paths only when that directory exists and is
-readable in its environment; the path is not portable to every remote agent
+rule, and points to `task-routing.md` under the canonical
+`~/.ironclad/content/` directory for anything beyond a routine isolated
+edit, instead of inlining the routing table. An agent with file-reading
+tools can use that path only when the directory exists and is readable in
+its environment; the path is not portable to every remote agent
 environment.
 
 The installer wraps this adapter's contribution in
@@ -22,6 +22,10 @@ instructions file untouched.
 
 ## Known limitations
 
+- The installer confirms the file was written to the resolved path; it
+  does not confirm that VS Code's Copilot Chat actually loads
+  instructions from that path, which is not confirmed in VS Code's own
+  documentation.
 - On-demand `/ironclad <topic>` style invocation, as available in the
   Claude Code adapter, is repository-scoped in Copilot as far as this has
   been verified; the user-level instructions file installed by this

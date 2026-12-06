@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Run installer tests (smoke, init, selection, core-definition)
+      - name: Run installer tests (smoke, init, selection, core-definition, task-routing, codex-skill, voice-block, global-block, plugin-sync)
         run: npm test
         working-directory: installer
 

@@ -7,11 +7,9 @@
 
 An AI coding agent writes code that compiles, passes review, and still ships a table with no pagination or a duplicate CNPJ in the database.
 
-`core`, not `full`, is the default.
-
 Ironclad is a portable engineering governance toolkit for AI coding agents: a consistent set of architecture, security, testing, and process rules in one place, with a thin, harness-specific adapter per AI coding tool, so the same standards apply everywhere without being rewritten per project or per tool. Two things put it in charge rather than just on the record:
 
-- **An intensity dial that governs how the agent works, not only which files it reads.** `core` (the default) plans and asks less, deferring to the confirmation protocol in `ai-usage-policy.md`; `max` additionally applies the full review checklist to the changed surface before calling anything done. The confirmation protocol for schema changes, new dependencies, and anything else irreversible holds the same at every level, see "Intensity levels" below.
+- **An intensity dial that governs how much guidance is read, not whether safety rules apply.** `core` (the default) reads the primary file for each behavior and directly applicable risk overlays; `max` additionally applies the full review checklist to the changed surface before calling anything done. The confirmation protocol for schema changes, new dependencies, and anything else irreversible is the same at every level, see "Intensity levels" below.
 - **Installation that does not depend on the harness deciding to load it.** Automatic skill invocation is probabilistic: an identical prompt can make the skill read every file in one repetition and none in the next. `ironclad init` writes a short, deterministic reminder into the project's `CLAUDE.md` instead, so the standard is consulted every time, see "Getting started" below.
 
 ## Support
@@ -44,7 +42,7 @@ An ironclad ship was armored to withstand what would sink an unprotected hull. T
 
 An AI coding assistant is only as consistent as the instructions it is given. Left unguided across different projects and tools, it drifts: inconsistent architecture, insecure shortcuts, thin tests, and context wasted re-explaining the same standards every time.
 
-Ironclad keeps the actual rules in one place, [`content/`](content/), and generates a small adapter per harness that imports from that single source instead of duplicating it. Update a rule once, every installed harness picks it up.
+Ironclad keeps the actual rules in one place in this repository, [`content/`](content/), and generates a small adapter per harness from that single source, instead of a hand-maintained copy per tool. Four channels distribute it: the Claude Code, Copilot, and Codex adapters installed by `installer/`, and the Claude Code plugin under `plugins/ironclad/`. Each installed copy is a snapshot: update a rule in `content/`, then re-run the installer (or reinstall the plugin) to bring every installed harness current; it is not picked up automatically.
 
 ## What's inside
 
@@ -98,11 +96,10 @@ Requires Node.js 18 or later.
 ```bash
 git clone https://github.com/psteixeira23/ironclad.git
 cd ironclad/installer
-npm install
 node install.js
 ```
 
-The installer asks which harness(es) to set up (pressing Enter with no input installs all three, same as typing "4") and installs at the global scope. No project-specific configuration is required.
+The installer asks which harness(es) to set up (pressing Enter with no input installs all three, same as typing "4") and installs at the global scope. No project-specific configuration is required. If Claude Code is selected, it then asks whether to write `floor.md` into your global `~/.claude/CLAUDE.md` (default yes on an empty answer), so the floor loads every session instead of only when the skill is invoked; it also asks whether to add its bin directory to your `PATH` (default no on an empty answer). See `installer/README.md` for exactly what each prompt writes.
 
 If `ironclad --version` does not work afterward, the `ironclad` command's bin directory is not on your `PATH` yet. The installer prints the exact line to add (e.g. `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc` on macOS/Linux); run it, or open a new shell after adding it another way.
 
