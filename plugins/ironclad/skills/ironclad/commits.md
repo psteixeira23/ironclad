@@ -22,7 +22,7 @@ Common types:
 - `ci`: changes to CI/CD configuration.
 - `chore`: everything else that does not alter source or test behavior (tooling, formatting config, and similar).
 
-The scope is optional and names the affected area, for example `feat(auth): ...` or `fix(booking): ...`.
+The scope is optional and names the affected area, for example `feat(auth): ...` or `fix(order): ...`.
 
 A breaking change is marked with a `!` after the type or scope (`feat(api)!: ...`), and explained in a `BREAKING CHANGE:` footer.
 
@@ -51,7 +51,7 @@ If the project tracks work in an issue tracker, reference the issue or ticket nu
 
 ## Commit type drives version bumps
 
-If the project has a `VERSION` file and a `pre-push` hook (see the root `README.md`), the type on this commit's title line decides the next version automatically: `fix` bumps patch, `feat` bumps minor, a breaking-change marker bumps major. This is one more reason the type has to be accurate, it is not just a label, an incorrect type produces the wrong version number.
+If the project derives versions from commit types, the type on this commit's title line decides the next version automatically: `fix` bumps patch, `feat` bumps minor, a breaking-change marker bumps major. This is one more reason the type has to be accurate, it is not just a label, an incorrect type produces the wrong version number.
 
 ## Related
 

@@ -1,8 +1,12 @@
 # Task routing
 
+Level: an explicit request for `core`, `full`, or `max`, else the first non-comment line of `.ironclad` at the project root, else `core`; see `intensity.md`.
+
 Inspect the repository's manifests, source, tests, and CI to identify its languages, frameworks, paradigms, and existing tools. Use manifests and tool configuration for version requirements; query installed versions or environment only when metadata is missing, conflicting, or execution fails. Never dump unrelated environment state. Route by behavior being changed, not by a keyword that only appears in the request or the language used. `backend.md` is for service/API behavior and service boundaries; a standalone algorithm, authorization helper, or library does not become backend work because it uses a server-side language. Load it only when the change crosses an actual service/API boundary. Keep established project conventions unless the task requires changing them.
 
 ## Select guidance
+
+Related and cross-references are navigation. Do not load a file only because another one mentions it; load it when the changed behavior needs it.
 
 Choose the most specific primary for each distinct behavior the task changes. Add a route only when the requested change or inspected code directly touches that behavior; a language name, generic implementation detail, or plausible future concern is not evidence. `core` reads those primary files, `testing.md` for non-trivial code changes, and each directly applicable risk overlay below. This can be more than one file when a task genuinely crosses domains. Do not load unrelated supporting files. `full` also reads supporting files only for directly matching rows; do not treat every row as matching. `max` follows `full` and applies `review-checklist.md` to the changed surface.
 
@@ -32,37 +36,7 @@ Choose the most specific primary for each distinct behavior the task changes. Ad
 
 ## Language and ecosystem coverage
 
-Apply the behavior routes above across languages; do not create different
-security or quality expectations because the syntax changes. Identify the
-active ecosystem from its manifests, source, CI, and existing tests, then use
-the repository's declared toolchain and commands.
-
-| Ecosystem | Common project markers (examples, not an exhaustive list) |
-|---|---|
-| JavaScript and TypeScript | `package.json`, lockfile, `tsconfig.json` |
-| Python | `pyproject.toml`, `requirements.txt`, `pytest.ini` |
-| Java and Kotlin | `pom.xml`, `build.gradle`, `settings.gradle` |
-| C# and .NET | `.sln`, `.csproj`, `global.json` |
-| Go | `go.mod`, `go.work` |
-| Rust | `Cargo.toml`, `Cargo.lock` |
-| PHP | `composer.json`, `composer.lock` |
-| Ruby | `Gemfile`, `.gemspec` |
-| Swift | `Package.swift`, `.xcodeproj`, `.xcworkspace` |
-| C and C++ | `CMakeLists.txt`, `Makefile`, build presets |
-| Dart and Flutter | `pubspec.yaml`, `analysis_options.yaml` |
-| SQL and data platforms | migration directories, schema files, project query/test configuration |
-| Shell and automation | shebangs, `Makefile`, CI workflow files |
-
-These markers help identify the project's own commands; they do not imply a
-required framework, architecture, dependency, or test tool. The active build
-entrypoint, manifests, wrappers, and CI configuration are authoritative;
-recognize alternatives such as Bazel, Meson, Gradle Kotlin DSL, and project-
-specific wrappers when they are present. When multiple ecosystems participate
-in a change, route each changed behavior and validate the integration boundary
-as well. For native code, FFI, `unsafe` blocks, ABI boundaries, or platform SDK
-interoperability, apply the relevant security, architecture, and testing routes
-when the touched behavior warrants them; do not infer those risks from a
-language name alone.
+Apply the behavior routes above across languages; do not lower security or quality expectations because the syntax changes. Identify the active ecosystem from its manifests (`package.json`, `pyproject.toml`, `pom.xml`, `.csproj`, `go.mod`, `Cargo.toml`, `Gemfile`, `Makefile`, `pubspec.yaml`, migration directories, CI files) and use its own toolchain and commands. Route each changed behavior across ecosystems and validate the integration boundary. For native code, FFI, `unsafe` blocks, ABI boundaries, or platform SDK interop, apply the relevant security, architecture, and testing routes; never infer those risks from a language name alone.
 
 ## Risk overlays for `core`
 

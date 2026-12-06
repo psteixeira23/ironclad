@@ -50,36 +50,9 @@ existing coverage threshold. An unrecognized level falls back to
 
 ## When the user types `/ironclad` with no argument
 
-Show the short index below and stop. This is a deliberate request to see
-what is available, not a request to apply a rule yet.
-
-| File | Covers |
-|---|---|
-| `floor.md` | The always-on floor: concise AI-use, language, security, and data-protection rules. Loads at every level. |
-| `before-reporting.md` | The full before-reporting checklist the closing note in `floor.md` points to. |
-| `language.md` | English-only rule for all project content and output, background for the rule already stated in full in `floor.md`. |
-| `plan.md` | Alignment protocol: one question at a time, a short written plan, and a go-ahead before coding. |
-| `intensity.md` | The three intensity levels (core, full, max) and how the active level is selected. |
-| `architecture.md` | Structural boundaries, dependency direction, and SOLID where useful. |
-| `backend.md` | Server-side validation, IDOR, mass assignment, error handling, sessions, passwords, CSRF, CORS, SSRF, path traversal, dynamic code execution. |
-| `frontend.md` | XSS/output escaping, client-side storage, third-party script integrity, component structure. |
-| `database.md` | Schema design, indexing, N+1 prevention, migrations, Row Level Security. |
-| `concurrency.md` | Race conditions in both shapes, locking strategies, and why a sequential test cannot catch either. |
-| `security.md` | Pre-launch and ongoing security checklist. |
-| `testing.md` | TDD, test scope, intermittent failures, and meaningful coverage. |
-| `debug.md` | Systematic debugging, local and production incidents. |
-| `refactor.md` | Behavior-preserving change, characterization tests for legacy code. |
-| `commits.md` | Conventional Commits format, message content and length. |
-| `observability.md` | Structured logging, correlation IDs, log levels, what never to log. |
-| `resilience.md` | Timeouts, retries, idempotency, graceful degradation for outbound calls. |
-| `mobile.md` | Native lifecycle, permissions, offline behavior, accessibility, and platform tests. |
-| `data-ml.md` | Data pipelines, notebooks, model evaluation, reproducibility, and privacy. |
-| `operations.md` | Shell, CLI, CI/CD, infrastructure, deployment, release, and rollback. |
-| `lgpd.md` | Personal data protection (LGPD, GDPR, or equivalent), with extra guidance when minors are among the project's users. |
-| `ai-usage-policy.md` | Team accountability for AI-generated code, and how this assistant should operate. |
-| `review-checklist.md` | The full code review checklist, what `/ironclad review` applies. |
-| `quality-gate.md` | Project-native build, type, test, and static checks across ecosystems. |
-| `task-routing.md` | Table mapping task type to which files to read. |
+List the `.md` files in this folder, each with its first heading and
+first sentence, then stop. This is a deliberate request to see what is
+available, not a request to apply a rule yet.
 
 ## When you are invoking this skill yourself, automatically
 
@@ -96,24 +69,18 @@ alignment process before coding. Apply `before-reporting.md` when
 reporting engineering work that changed or verified code; use the
 closing-note rule for engineering work, not bare index or information
 requests.
-## When an explicit topic argument is given
+## When an explicit topic or command argument is given
 
-One or more of: `architecture`, `plan`, `backend`, `frontend`, `database`,
-`security`, `testing`, `observability`, `resilience`, `lgpd`, `debug`,
-`refactor`, `commits`, `intensity`, `quality-gate`, `concurrency`, `mobile`, `data-ml`, `operations`,
-`review` (maps to `review-checklist.md`). Read
-every file named, plus `ai-usage-policy.md` and `language.md`, and
-apply them to the current task. Multiple topics may be given together,
-for example `/ironclad backend database`.
+A topic is any `.md` file name in this folder, by its base name without
+the extension (`review` maps to `review-checklist.md`). Read only the file(s) named and apply them to
+the current task; multiple topics may be given together, for example
+`/ironclad backend database`. Do not also load `ai-usage-policy.md` or
+`language.md` just because a topic was supplied; `ai-usage-policy.md`
+loads only when the task matches the plan-first row in
+`task-routing.md`, which `plan.md` already points to.
 
-## `/ironclad plan`
-
-Read `plan.md` and `ai-usage-policy.md`, and run the alignment protocol
-for the task at hand: ask one question at a time, resolve only what
+`plan` reads `plan.md` (which points to `ai-usage-policy.md`) and runs
+the alignment protocol: ask one question at a time, resolve only what
 changes the implementation, then present the short plan and stop for an
-explicit go-ahead before writing any code.
-
-## `/ironclad review`
-
-Read `review-checklist.md` and apply it to the current diff or recently
-changed files.
+explicit go-ahead before writing any code. `core`, `full`, and `max`
+only set the active level (see above); the task continues normally.

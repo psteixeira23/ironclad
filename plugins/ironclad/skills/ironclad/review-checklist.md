@@ -1,6 +1,6 @@
 # Review Checklist
 
-Checked during code review, and by `/ironclad review` against the
+Checked during code review, and when asked to review, against the
 current diff or recently changed files.
 
 ## Correctness and logic
@@ -81,7 +81,7 @@ current diff or recently changed files.
 ## API and security surface
 
 - Path traversal, see `backend.md`.
-- Everything in `security.md`, applied to the specific change under
+- The items of `security.md` that apply to the specific change under
   review, not the whole codebase at once.
 
 ## Review priorities
@@ -93,4 +93,4 @@ readability. Do not sacrifice correctness or security for a cleaner
 abstraction, and do not over-engineer a simple problem in the name of
 SOLID; simplicity itself is part of maintainability.
 
-Related: every other file in `content/`, this file is the synthesis point.
+Related: `architecture.md`, `backend.md`, `database.md`, `security.md`, `lgpd.md`, `testing.md`; this file is the synthesis point.

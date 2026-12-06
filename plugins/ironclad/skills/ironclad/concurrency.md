@@ -20,12 +20,12 @@ computed from a value that is already stale, so the first update is
 silently lost.
 
 ```java
-// Lost update: two concurrent calls both read saldo = 50,
+// Lost update: two concurrent calls both read balance = 50,
 // both pass the check, and both subtract from 50.
-Conta conta = contaRepo.findById(id).orElseThrow();
-if (conta.getSaldo().compareTo(valor) >= 0) {
-    conta.setSaldo(conta.getSaldo().subtract(valor));
-    contaRepo.save(conta);
+Account account = accountRepo.findById(id).orElseThrow();
+if (account.getBalance().compareTo(amount) >= 0) {
+    account.setBalance(account.getBalance().subtract(amount));
+    accountRepo.save(account);
 }
 ```
 
@@ -43,8 +43,8 @@ statement and let the database evaluate the condition at write time.
 Nothing can change between the check and the act because there is no gap.
 
 ```sql
-UPDATE conta SET saldo = saldo - :valor
- WHERE id = :id AND saldo >= :valor;
+UPDATE account SET balance = balance - :amount
+ WHERE id = :id AND balance >= :amount;
 ```
 
 Zero rows affected means the condition failed, and the caller must treat

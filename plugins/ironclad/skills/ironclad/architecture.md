@@ -9,7 +9,7 @@ When a system has distinct business rules, use cases, interfaces, and infrastruc
 ### Layers
 
 - **Domain**: entities and business rules that do not depend on any framework, database driver, or transport mechanism. Pure logic, testable without mocks for anything external.
-- **Use cases / application services**: orchestrate domain logic to fulfill a specific operation (for example, "enroll a student" or "reset a password"). This is where transactions, authorization checks, and coordination between multiple domain objects live.
+- **Use cases / application services**: orchestrate domain logic to fulfill a specific operation (for example, "place an order" or "reset a password"). This is where transactions, authorization checks, and coordination between multiple domain objects live.
 - **Interface / HTTP layer**: controllers, route handlers, request and response models. Thin by design, see `backend.md`. Its job is translating a transport-specific request into a call to a use case, and translating the result back into a transport-specific response.
 - **Infrastructure**: database access, external API clients, file storage, email or SMS senders. Implements interfaces defined by the layers above, not the other way around.
 
