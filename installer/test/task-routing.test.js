@@ -44,7 +44,7 @@ assert.match(installedFrontend, /check that controls remain usable without horiz
 assert.match(installedFrontend, /Check accessible roles, names, and/);
 assert.match(installedFrontend, /does not prove what a particular screen reader\s+speaks/);
 assert.match(installedFrontend, /report runtime interaction/);
-assert.ok(skill.startsWith('---\nname: ironclad\n'), 'Codex skill frontmatter is missing');
+assert.match(skill, /^---\r?\nname: ironclad\r?\n/, 'Codex skill frontmatter is missing');
 const description = skill.match(/^description: (.+)$/m)?.[1] || '';
 assert.ok(description.length <= 220, `skill description should stay compact, got ${description.length} characters`);
 for (const trigger of ['non-trivial', 'cross-cutting', 'security', 'personal data', 'concurrency', 'persistence', 'migrations', 'operations', 'infrastructure', 'mobile', 'data/ML']) {
