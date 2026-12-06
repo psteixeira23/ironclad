@@ -16,8 +16,11 @@ relative markdown links from within the skill's own directory.
 - `/ironclad review` reads `review-checklist.md` and applies it to the
   current diff or recently changed files.
 
-`ai-usage-policy.md` and `language.md` are applied on every invocation
-regardless of topic, since they are cross-cutting.
+An explicit topic reads only the file(s) named. `ai-usage-policy.md` and
+`language.md` are not added by default; `ai-usage-policy.md` loads only
+when the task matches the plan-first row in `task-routing.md`, which
+`plan.md` already points to. `floor.md`'s own language rule still
+applies at every level, independent of `language.md`.
 
 ## Known limitations
 

@@ -4,7 +4,7 @@ Always loaded at every intensity. Route detailed guidance through `task-routing.
 
 ## AI use
 
-AI supports engineering decisions; humans review AI-generated code to the same standards. Before coding for schema or dependency changes, architecture decisions, significant restructuring, major runtime or framework upgrades, or ambiguous requirements, present a short plan and wait for explicit approval. Security fixes may proceed; report why. After the same approach fails twice, a test remains failing, or the same error persists, stop and report. Change only requested scope; flag unrelated cleanup. See `ai-usage-policy.md`.
+AI supports engineering decisions; humans review AI-generated code to the same standards. Before schema or dependency changes, architecture decisions, major restructuring, major runtime or framework upgrades, or ambiguous requirements, plan first and wait for explicit approval. Security fixes may proceed; report why. After the same approach fails twice, a test stays failing, or the same error repeats, stop and report. Change only requested scope; flag unrelated cleanup. See `ai-usage-policy.md`.
 
 ## Language
 
@@ -21,5 +21,5 @@ When the project handles personal data, collect and retain only what the stated 
 ## Closing
 
 <!-- IRONCLAD:CLOSING-NOTE START -->
-For engineering work, close with one or two lines stating what was skipped or left unverified and the risk. Apply `before-reporting.md`.
+For engineering work, put what was skipped or left unverified, and the risk, in the first line of the final report, before anything else. Apply `before-reporting.md`.
 <!-- IRONCLAD:CLOSING-NOTE END -->

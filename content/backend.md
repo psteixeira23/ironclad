@@ -28,7 +28,7 @@ described in `architecture.md`.
 
 - Every endpoint that reads or mutates a specific user's data must verify
   the authenticated user owns that resource before acting. Do not rely on
-  the resource ID being "hard to guess" (no IDOR — Insecure Direct Object
+  the resource ID being "hard to guess" (no IDOR: Insecure Direct Object
   Reference). Ownership checks happen server-side on every request, not
   only when a UI element happens to hide an action.
 
@@ -104,7 +104,7 @@ described in `architecture.md`.
 ## Outbound requests
 
 - Any outbound HTTP call built from user-supplied input must validate the
-  destination before making the request (no SSRF — Server-Side Request
+  destination before making the request (no SSRF: Server-Side Request
   Forgery). Do not resolve and fetch an arbitrary user-supplied URL
   without checking it against an allow-list or otherwise constraining
   what it can reach, including internal/private network ranges.

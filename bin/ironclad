@@ -136,9 +136,9 @@ function runInit(args) {
     '',
     '## Ironclad',
     '',
-    'Before writing or reviewing code in this project, read',
-    `\`${displayPath}\` (in your home directory) and follow the`,
-    'files it points to for the task at hand.',
+    'Before changing or reviewing code beyond a routine isolated edit, read',
+    `\`${displayPath}\` (in your home directory) and, in the same turn,`,
+    'every file it selects for the task.',
     '',
     IRONCLAD_END,
   ].join('\n');

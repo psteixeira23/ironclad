@@ -141,7 +141,7 @@ function installedGlobalBlockMatchesFloorSource() {
 const FLOOR_FINGERPRINTS = [
   'Never commit a secret or hardcode a credential',
   'When the project handles personal data',
-  'For engineering work, close with one or two lines',
+  'put what was skipped or left unverified',
 ];
 
 function installedAdapterCopiesCarryFloorFingerprints() {

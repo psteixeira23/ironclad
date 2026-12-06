@@ -10,8 +10,7 @@ Run the alignment protocol before coding whenever the confirmation
 protocol in `ai-usage-policy.md` applies: a database schema change, a new
 dependency, an architectural decision, removing or significantly
 restructuring existing code, a major version upgrade, or any genuinely
-ambiguous requirement. Also run it whenever the user invokes
-`/ironclad plan`.
+ambiguous requirement. Also run it whenever the user asks for a plan.
 
 Do not run it for a task that is already clear and low-risk: a typo fix,
 a missing test with an obvious shape, a small isolated function, or
