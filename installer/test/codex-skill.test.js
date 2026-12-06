@@ -97,6 +97,7 @@ function invalidManifestCannotAuthorizeWrites() {
   const contentFile = path.join(home, '.ironclad', 'content', 'floor.md');
   const commandFile = path.join(home, '.local', 'bin', 'ironclad');
   fs.writeFileSync(contentFile, 'Do not replace after invalid manifest.\n');
+  fs.mkdirSync(path.dirname(commandFile), { recursive: true });
   fs.writeFileSync(commandFile, 'keep command\n');
 
   const result = run(home);
