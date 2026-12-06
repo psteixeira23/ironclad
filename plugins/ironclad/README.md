@@ -47,3 +47,5 @@ This is a plugin edition of the Ironclad skill, by Patrick de Souza
 Teixeira. The full repository, including the cross-platform installer,
 the deterministic project reminder, and adapters for other assistants,
 is at https://github.com/psteixeira23/ironclad.
+
+Author: Patrick de Souza Teixeira, [LinkedIn](https://www.linkedin.com/in/patrick-de-souza-teixeira/).
