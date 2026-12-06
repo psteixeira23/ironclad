@@ -11,6 +11,10 @@
 # does nothing, that is how it avoids looping when you push a second
 # time after the bump.
 #
+# After bumping, it also rebuilds plugins/ironclad (scripts/build-plugin.js)
+# so plugin.json's version stays equal to VERSION, and includes that in the
+# same release commit.
+#
 # One-time setup per machine: git config core.hooksPath .githooks
 
 set -euo pipefail
@@ -78,7 +82,9 @@ esac
 new_version="${major}.${minor}.${patch}"
 echo "$new_version" > "$VERSION_FILE"
 
-git -C "$REPO_ROOT" add VERSION
+node "$REPO_ROOT/scripts/build-plugin.js" >/dev/null
+
+git -C "$REPO_ROOT" add VERSION plugins/
 git -C "$REPO_ROOT" commit -m "${BUMP_COMMIT_PREFIX} ${new_version}" --quiet
 
 echo ""

@@ -3,8 +3,8 @@
 
 /**
  * Generates the plugin bundle's skill files, LICENSE copy, and manifest
- * name/displayName from the single source of truth (content/,
- * adapters/claude/, LICENSE, PLUGIN_NAME below). Does not touch
+ * name/displayName/version from the single source of truth (content/,
+ * adapters/claude/, LICENSE, VERSION, PLUGIN_NAME below). Does not touch
  * plugin.json's other fields, .claude-plugin/icon.png or README.md, which
  * are committed by hand under plugins/ironclad/.
  *
@@ -25,8 +25,9 @@ const PLUGIN_DISPLAY_NAME = 'Sir Clad Engineering Standards';
 
 function writePluginManifest() {
   const manifestPath = path.join(PLUGIN_DIR, '.claude-plugin', 'plugin.json');
+  const version = fs.readFileSync(path.join(REPO_ROOT, 'VERSION'), 'utf8').trim();
   const { name, ...rest } = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  const manifest = { name: PLUGIN_NAME, displayName: PLUGIN_DISPLAY_NAME, ...rest };
+  const manifest = { name: PLUGIN_NAME, displayName: PLUGIN_DISPLAY_NAME, ...rest, version };
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 }
 
