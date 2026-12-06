@@ -141,7 +141,7 @@ function installedGlobalBlockMatchesFloorSource() {
 const FLOOR_FINGERPRINTS = [
   'Never commit a secret or hardcode a credential',
   'When the project handles personal data',
-  'the first line names what was not verified',
+  'or could not run (service, credential, dependency, test)',
 ];
 
 function installedAdapterCopiesCarryFloorFingerprints() {

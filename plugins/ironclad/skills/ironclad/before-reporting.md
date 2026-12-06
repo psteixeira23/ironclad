@@ -10,6 +10,8 @@ printed, and after which edit. A generic answer like "nothing skipped" or
   marked TODO in the path the task was about?
 - For every symbol you introduced or referenced, how did you confirm it
   exists?
+- What did this touch that could not run here (service, credential,
+  dependency, network, OS, permission), and what is the risk?
 - Does the change do only what the task asked, per the scope discipline
   rule in `ai-usage-policy.md`?
 
