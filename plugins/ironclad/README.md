@@ -37,7 +37,9 @@ data anywhere.
 PolyForm Noncommercial License 1.0.0. Commercial use such as selling,
 paid licensing, monetized distribution, or paid services based on this
 plugin requires prior written permission and a separate agreement with
-a royalty percentage. See the included `LICENSE` file.
+a royalty percentage. See the included `LICENSE` file. Use as a
+development tool in your own work, including paid or employer work, is
+covered by the included `ADDITIONAL-PERMISSIONS.md` file.
 
 ## Source
 
