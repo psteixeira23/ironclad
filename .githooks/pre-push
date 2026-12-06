@@ -4,8 +4,10 @@
 #
 # Bumps VERSION based on Conventional Commit types found in the commits
 # being pushed, since the last version-bump commit. fix -> patch,
-# feat -> minor, a breaking-change marker (! after type/scope, or a
-# "BREAKING CHANGE:" footer) -> major. Highest-severity type found wins.
+# feat -> minor, a breaking-change marker (! after type/scope, in the
+# commit subject) -> major. A "BREAKING CHANGE:" footer is not read; the
+# subject's `!` is the only major trigger. Highest-severity type found
+# wins.
 #
 # If the most recent commit is already a version-bump commit, this hook
 # does nothing, that is how it avoids looping when you push a second
