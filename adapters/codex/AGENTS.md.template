@@ -8,6 +8,8 @@ an on-demand skill in `~/.agents/skills/ironclad`.
 
 {{FLOOR}}
 
+### Task routing
+
 For non-trivial, cross-cutting, or risk-sensitive work, use `$ironclad`
 to select each behavior's primary guidance and applicable risk overlays.
 Skip routine isolated low-risk edits.

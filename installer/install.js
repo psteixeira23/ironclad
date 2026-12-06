@@ -315,24 +315,10 @@ function renderFloorForTemplate() {
   return text;
 }
 
-function renderTaskRoutingForTemplate() {
-  const source = fs.readFileSync(path.join(CONTENT_SRC, 'task-routing.md'), 'utf8');
-  const match = source.match(
-    /<!-- IRONCLAD:ROUTING-TABLE START -->\s*([\s\S]*?)\s*<!-- IRONCLAD:ROUTING-TABLE END -->/
-  );
-  if (!match) {
-    throw new Error('content/task-routing.md is missing its marked routing table');
-  }
-  return match[1].trim();
-}
-
 function renderTemplate(template) {
   let rendered = template;
   if (rendered.includes('{{FLOOR}}')) {
     rendered = rendered.split('{{FLOOR}}').join(renderFloorForTemplate());
-  }
-  if (rendered.includes('{{TASK_ROUTING}}')) {
-    rendered = rendered.split('{{TASK_ROUTING}}').join(renderTaskRoutingForTemplate());
   }
   if (rendered.includes('{{CONTENT_DIR}}')) {
     rendered = rendered.split('{{CONTENT_DIR}}').join(CONTENT_DEST);
@@ -363,11 +349,12 @@ function installCopilot() {
   const targetPath = getCopilotInstructionsPath();
   upsertDemarcatedBlock(targetPath, rendered);
 
-  log(`GitHub Copilot instructions updated at ${targetPath}`);
-  log('Note: Copilot\'s user-level instructions file path can change between');
-  log('releases. If this path looks wrong, check current GitHub documentation');
-  log('and see adapters/copilot/README.md.');
-  summary.push(`GitHub Copilot: instructions written at ${targetPath}`);
+  log(`GitHub Copilot instructions written to ${targetPath}`);
+  log('Note: writing this file is confirmed; whether Copilot actually loads it');
+  log('from this path has not been verified against GitHub\'s documentation.');
+  log('If this path looks wrong, check current GitHub documentation and see');
+  log('adapters/copilot/README.md.');
+  summary.push(`GitHub Copilot: instructions written at ${targetPath} (loading not verified)`);
 }
 
 function installCodex(skillState) {

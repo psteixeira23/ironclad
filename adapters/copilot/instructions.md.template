@@ -16,8 +16,6 @@ Read `.ironclad` at the project root; default to `core`. `core` reads the primar
 
 ### Task routing
 
-Canonical content directory: `{{CONTENT_DIR}}`. Resolve route filenames below relative to it. Use this canonical route table. Load its primary files and directly applicable risk overlays for the behavior being changed; do not load unrelated routes.
-
-{{TASK_ROUTING}}
+Canonical content directory: `{{CONTENT_DIR}}`. For anything beyond a routine isolated edit, read `{{CONTENT_DIR}}/task-routing.md` and the files it selects.
 
 <!-- IRONCLAD END -->

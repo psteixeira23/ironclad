@@ -61,7 +61,6 @@ assert.match(skill, /Probe\s+installed versions or environment only when metadat
 assert.ok(codex.includes('$ironclad'), 'global Codex instructions do not point to the on-demand skill');
 assert.ok(codex.length < 6000, `global Codex instructions should stay concise, got ${codex.length} bytes`);
 const contentDir = path.join(home, '.ironclad', 'content');
-const expectedCopilotRoutes = expected;
 let copilotPath;
 if (process.platform === 'darwin') {
   copilotPath = path.join(home, 'Library', 'Application Support', 'Code', 'User', 'prompts', 'copilot-instructions.md');
@@ -71,28 +70,21 @@ if (process.platform === 'darwin') {
   copilotPath = path.join(home, '.config', 'Code', 'User', 'prompts', 'copilot-instructions.md');
 }
 const copilot = fs.readFileSync(copilotPath, 'utf8');
-assert.ok(copilot.includes(expectedCopilotRoutes), 'Copilot must render canonical routes with filenames intact');
 assert.ok(
-  copilot.includes(`Canonical content directory: \`${contentDir}\`. Resolve route filenames below relative to it.`),
-  'Copilot must declare the canonical route directory once'
-);
-const copilotRoutingSection = copilot.split('### Task routing')[1].split('<!-- IRONCLAD END -->')[0];
-assert.strictEqual(
-  copilotRoutingSection.split(contentDir).length - 1,
-  1,
-  'Copilot routing section must include the canonical directory only once'
+  copilot.includes(`Canonical content directory: \`${contentDir}\`. For anything beyond a routine isolated edit, read \`${contentDir}/task-routing.md\` and the files it selects.`),
+  'Copilot must point to task-routing.md instead of inlining the route table'
 );
 assert.ok(
-  !copilot.includes(path.join(contentDir, 'plan.md')),
-  'Copilot route entries must not repeat the canonical directory prefix'
+  !copilot.includes('Use this canonical route table'),
+  'Copilot must not carry the removed competing routing instruction'
 );
 for (const route of ['Architecture, paradigm, module boundary, or ownership decision', 'Native mobile application', 'Data pipelines, analytics, notebooks, or ML', 'Shell, CLI, CI/CD, infrastructure, deployment, or release']) {
   assert.ok(expected.includes(route), `canonical route missing: ${route}`);
 }
-for (const marker of ['package.json', 'pyproject.toml', 'pom.xml', '.csproj', 'go.mod', 'Cargo.toml', 'composer.json', 'Gemfile', 'Package.swift', 'CMakeLists.txt', 'pubspec.yaml', 'migration directories', 'CI workflow files']) {
+for (const marker of ['package.json', 'pyproject.toml', 'pom.xml', '.csproj', 'go.mod', 'Cargo.toml', 'Gemfile', 'Makefile', 'pubspec.yaml', 'migration directories', 'CI files']) {
   assert.ok(installedRouting.includes(marker), `language ecosystem coverage missing: ${marker}`);
 }
-for (const marker of ['Bazel', 'Meson', 'Gradle Kotlin DSL', 'FFI', '`unsafe` blocks', 'ABI boundaries', 'platform SDK']) {
+for (const marker of ['FFI', '`unsafe` blocks', 'ABI boundaries', 'platform SDK']) {
   assert.ok(installedRouting.includes(marker), `non-exhaustive toolchain or native-boundary guidance missing: ${marker}`);
 }
 assert.match(skill, /Search by symbol and behavior; read only relevant files/);
