@@ -2,19 +2,35 @@
 .DS_Store
 Thumbs.db
 
-# Editors
+# Editors and local harness state
 .vscode/
 .idea/
+.claude/
+.github/modernize/
 *.swp
 
-# Node
+# Node and generated logs
 node_modules/
 npm-debug.log*
 *.log
-
-# Local scratch, never committed
-temp/
-experimento/
-
-# Generated installer test output
 installer/out/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Private experiment artifacts, research, and local scratch
+reports/
+research_notes/
+docs/
+experimento/
+temp/
+
+# Internal development history; keep locally, outside the published skill repo
+CHANGELOG.md
+CONTRIBUTING.md

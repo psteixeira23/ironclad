@@ -1,83 +1,30 @@
-# Quality Gate
+# Quality gate
 
-A quality gate is an automated check that runs before code merges and
-blocks the merge if the check fails. It is what turns the advisory rules
-in this content set into an enforced barrier: a rule the assistant is
-asked to follow can be skipped in a given turn, a gate that fails the
-build cannot.
+When a project defines an automatic quality gate, its required checks run before a change is accepted. Use the project's existing CI and native toolchain; examples below are options, not a checklist to install. First inspect manifests, scripts, and workflows. Do not add a dependency or a new gate tool for a small change without following the plan-first rule in `ai-usage-policy.md`.
 
-This file describes the gate in a language-agnostic way. The specific
-tools belong to each project's stack, not to Ironclad, so each project
-chooses its own equivalents from the mapping below.
+## Choose checks for the artifact
 
-## What the gate must guarantee
+For executable code, run the narrowest relevant build or type check and behavior tests, then the repository's required gate. Add static analysis where it catches a concrete risk. A compiler or linter is useful evidence, not proof of correct behavior or security.
 
-At minimum, before code merges, the gate must fail on:
+| Ecosystem or artifact | Native checks to consider |
+|---|---|
+| Java, Kotlin, Scala | Project build/compiler and test task; existing static analyzers |
+| Go | `go test`, `go vet`, and `go test -race` for concurrent code |
+| Rust | `cargo test`, `cargo clippy`, and checks for unsafe code where relevant |
+| C and C++ | Project build/tests, compiler warnings, sanitizers or fuzz tests for risky parsers and memory boundaries |
+| C# and F# | `dotnet build`/`dotnet test` and configured analyzers |
+| Swift | `swift build`/`swift test` and configured SwiftLint or compiler warnings |
+| TypeScript and JavaScript | Project build/typecheck and tests; ESLint or the configured linter for untyped JavaScript |
+| Python | Project tests and configured type/lint tools such as Pyright, mypy, or Ruff |
+| Ruby and PHP | Project tests and configured analyzers such as RuboCop, Sorbet, PHPStan, or Psalm |
+| Shell and CLI scripts | ShellCheck, syntax checks, and tests with stubbed commands and failure cases |
+| Infrastructure and configuration | Native format/validate/plan checks, schema validation, and policy checks; never apply/deploy as a test |
+| Data pipelines and notebooks | Schema and data-quality checks, deterministic fixtures, and a clean execution path where practical |
 
-1. A reference to a symbol that does not exist: an undefined function,
-   method, class, variable, import, or module. This is the primary
-   defense against invented symbols.
-2. A type error: a value used in a way its type does not allow.
-
-Beyond that minimum, a gate usually also runs a linter for likely-bug and
-quality issues, the test suite, and a secrets scan, see `security.md`.
-
-## Compiled, statically typed languages
-
-In a compiled, statically typed language (Java, Kotlin, Go, Rust, C#, and
-TypeScript when it is actually type-checked), the compiler already
-enforces both guarantees: it refuses to build a reference to a symbol
-that does not exist, and it rejects a type error. The build itself is the
-anti-hallucination gate, at no extra cost. What to add here is static
-analysis for code that compiles but is still wrong, plus the test suite.
-
-Examples, as reference, not as a required toolchain:
-
-- Java: `javac`, plus SpotBugs, Error Prone, Checkstyle.
-- Kotlin: `kotlinc`, plus Detekt, ktlint.
-- Go: `go build` and `go vet`, plus staticcheck.
-- Rust: `cargo build`, plus Clippy.
-- C#: the compiler, plus Roslyn analyzers.
-
-## Dynamic languages
-
-In a dynamic language (Python, JavaScript, Ruby, PHP), an undefined
-symbol runs fine until it is reached and then fails at runtime, too late.
-The guarantee the compiler gives for free above must be added
-explicitly, with a type checker and a linter that flags undefined
-references:
-
-- Python: a type checker (mypy or Pyright), plus a linter that catches
-  undefined names (Ruff, which includes Pyflakes, or Flake8).
-- JavaScript: ESLint with `no-undef` and related rules; add TypeScript
-  (`tsc`) if the project is typed.
-- Ruby: a type checker (Sorbet), plus RuboCop.
-- PHP: a static analyzer (PHPStan or Psalm).
-
-Frontend follows the same split: TypeScript checked with `tsc` is the
-typed case; plain JavaScript relies on ESLint's undefined-reference
-rules.
+This list is representative, not exhaustive. For an unlisted language, use its installed compiler, type checker, interpreter, formatter, linter, test runner, or validator that the repository already adopts. If no suitable tool is available, state the limit and use the strongest safe check available; do not invent a command or claim an unrun gate passed.
 
 ## Where the gate runs
 
-Run it as early as is practical, and in more than one place:
+Run fast checks locally and the authoritative required checks in CI. A local hook can be bypassed, so it cannot replace CI. Keep checks relevant to changed behavior and reuse existing scripts rather than invoking overlapping suites repeatedly without a reason.
 
-- A pre-commit or pre-push git hook catches problems on the developer's
-  machine, before they are shared. Fast feedback.
-- A continuous-integration check on the pull request is the authoritative
-  gate, the one that must pass to merge, because a local hook can be
-  bypassed.
-
-A local hook is for speed; CI is for the guarantee. A project that can
-only have one should make CI the one.
-
-## Why this is a gate, not an advisory rule
-
-An invented symbol is caught here mechanically, not by asking the
-assistant not to produce one: a build or a lint step either blocks a
-reference to a symbol that does not exist, or it does not. Measurement
-across 72 executions found no invented symbol either way, with or
-without an explicit rule against it, so the gate is what the content
-set relies on for this guarantee, not a reminder.
-
-Related: `ai-usage-policy.md`, `testing.md`, `security.md`, `commits.md`.
+Related: `ai-usage-policy.md`, `testing.md`, `security.md`, `operations.md`, `commits.md`.

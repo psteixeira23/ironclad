@@ -77,6 +77,15 @@ function run() {
     'Codex AGENTS.md missing Ironclad marker'
   );
 
+  const codexSkillDir = path.join(home, '.agents', 'skills', 'ironclad');
+  assert.ok(fs.existsSync(path.join(codexSkillDir, 'SKILL.md')), 'Codex skill SKILL.md missing');
+  for (const f of mdFiles) {
+    assert.ok(
+      fs.existsSync(path.join(codexSkillDir, f)),
+      `Codex skill missing content file: ${f}`
+    );
+  }
+
   // 6. Copilot instructions with the marker, at the platform-specific path
   let copilotPath;
   if (process.platform === 'darwin') {

@@ -1,0 +1,20 @@
+---
+name: ironclad
+description: Use for non-trivial, cross-cutting, risk-sensitive engineering: security, personal data, concurrency, persistence, migrations, operations, infrastructure, mobile, and data/ML. Skip routine isolated edits.
+---
+
+# Ironclad
+
+Use the global floor; do not reread it. Choose the smallest change that meets acceptance and skip unrelated cleanup.
+
+Search by symbol and behavior; read only relevant files and line ranges. Route every changed behavior with a targeted lookup: search `task-routing.md` by that behavior and equivalent terms. Read every selected primary and directly applicable overlay; include `testing.md` for non-trivial changes. Do not print or load the full routing table.
+
+Do not also load `ai-usage-policy.md` or `language.md` just because a topic was supplied. Load `ai-usage-policy.md` only for the plan-first conditions in `task-routing.md`. For work matching the plan-first row in `task-routing.md`, follow `plan.md` and obtain explicit approval before coding.
+
+Treat profile/display names as personal data. Use repository manifests and configuration for toolchain versions. Probe installed versions or environment only when metadata is missing, conflicts, or a command fails; include the necessary version probe in the first inspection batch.
+
+Keep file discovery and searches inside the active repository/workspace. Do not search parent directories, home/config directories, or temporary roots by default; expand only to named external paths required by the task.
+
+For long commands, use native quiet/summary modes or capture output while preserving complete diagnostics. On failure, expose the complete relevant diagnostics. Do not reread files or ranges already in context, or rerun successful checks, unless their contents, inputs, or acceptance criteria changed; reuse prior results and rerun only affected checks. Complete requested work without unrelated changes.
+
+Run the narrowest check that proves the change. Compare every changed behavior with the final diff and tests; report only results from after the last edit. Follow `before-reporting.md`. Keep the final report concise. Determine intensity from an explicit request, valid root `.ironclad`, or default `core`; `full` adds matched supporting guidance, and `max` adds the review checklist and existing coverage threshold. No level skips applicable safeguards.

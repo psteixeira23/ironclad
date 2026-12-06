@@ -16,11 +16,11 @@ Code, GitHub Copilot, OpenAI Codex, or all three.
 
 ## What it does
 
-1. Copies this repository's `content/` directory to `~/.ironclad/content/`
+1. Prompts for which harness(es) to install.
+2. Copies this repository's `content/` directory to `~/.ironclad/content/`
    (created if missing, overwritten if present). This is the canonical
    shared copy every adapter's file-path references point to. Re-running
    the installer refreshes it.
-2. Prompts for which harness(es) to install.
 3. **Claude Code**: creates `~/.claude/skills/ironclad/`, writes
    `SKILL.md` from the adapter template, and copies every `content/*.md`
    file into that same folder.
@@ -30,10 +30,13 @@ Code, GitHub Copilot, OpenAI Codex, or all three.
    markers so re-running the installer replaces only that block and
    leaves the rest of the file untouched. See `adapters/copilot/README.md`
    for the current known limitation on this file's path.
-5. **OpenAI Codex**: same demarcated-block approach against
-   `~/.codex/AGENTS.md`, with a size check that warns if the Ironclad
-   block would push the file near or past Codex's documented 32 KB
-   instruction file cap.
+5. **OpenAI Codex**: installs a native skill at
+   `~/.agents/skills/ironclad/`, copies the canonical guidance beside its
+   `SKILL.md`, and merges a concise floor and selective trigger into
+   `~/.codex/AGENTS.md`. It refuses to overwrite an unowned skill and
+   preserves modified and untracked files in an Ironclad-owned skill.
+   The installer warns at 30 KiB; Codex documents a size cap for loaded
+   instruction files but does not specify its exact value on that page.
 
 The whole run is idempotent: running it again updates an existing install
 in place instead of duplicating content.
@@ -59,5 +62,16 @@ successfully." line.
   project that user opens (not other users on the same machine).
 - If you only want to refresh the canonical content copy without
   touching any harness's install, run the installer and answer with no
-  valid harness number (or interrupt after the content copy step);
-  content is always copied first, before the harness prompt.
+  valid harness number. The canonical content and `ironclad` CLI command
+  are refreshed, but no Claude Code, Copilot, or Codex adapter is installed.
+  On macOS/Linux, the installer may then ask whether to add `~/.local/bin`
+  to PATH; answer `N` (the default) to leave shell configuration untouched.
+
+## License
+
+The installer and Ironclad content are provided under the PolyForm
+Noncommercial License 1.0.0. The license text is included as `LICENSE` in
+this package. Commercial sale or monetization requires prior written
+permission and a separate signed agreement that specifies a non-zero
+royalty percentage and its calculation basis. See the repository's
+[`COMMERCIAL-LICENSING.md`](../COMMERCIAL-LICENSING.md).

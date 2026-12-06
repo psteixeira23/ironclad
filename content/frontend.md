@@ -60,6 +60,26 @@ of framework.
 - Handle loading, error, and empty states explicitly, do not assume the
   happy path is the only path a user will see.
 
+## Accessible and responsive interactions
+
+- For interactive UI, prefer native semantic controls with programmatic
+  labels. Keep every action keyboard-operable and preserve predictable focus
+  after state changes such as clearing a search or closing a dialog.
+- Announce meaningful asynchronous or filtered-result changes through an
+  appropriate live region; avoid announcing every incidental render.
+- For changed layouts, verify the project's supported narrow viewport and
+  check that controls remain usable without horizontal page overflow. For
+  changed interactions, exercise actual browser behavior with the project's
+  existing test tooling when available. Check accessible roles, names, and
+  live-region semantics in the browser accessibility tree where supported.
+- A browser accessibility tree does not prove what a particular screen reader
+  speaks. If an acceptance criterion depends on specific assistive-technology
+  output and that technology is unavailable, report that subgate as
+  unverified. If browser testing is unavailable, report runtime interaction
+  and layout gates as unverified; static markup inspection does not prove
+  either. Do not add a browser dependency just for a small change without
+  following `ai-usage-policy.md`.
+
 ## Related
 
 `backend.md` for CSRF, CORS, and cookie configuration that the frontend

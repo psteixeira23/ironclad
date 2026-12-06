@@ -4,7 +4,7 @@ Applies regardless of language or tooling.
 
 ## Reproduce before fixing
 
-Do not attempt a fix until the issue reproduces reliably, on demand. If it cannot be reproduced yet, spend effort making it reproducible first, a fix for a bug you cannot trigger on demand is a guess, not a fix. This is the same principle behind the bug-fix rule in `testing.md`: a reproducing test comes before the change that resolves it.
+Prefer a reliable, on-demand reproduction before fixing a bug. For intermittent or production-only failures, do not block indefinitely: gather the strongest available evidence, narrow the conditions, and add a deterministic regression check at the closest testable boundary. State what remains unverified. A fix without a reproducer or equivalent evidence is a hypothesis, not a proven resolution; see `testing.md`.
 
 ## Form a hypothesis, then test it specifically
 

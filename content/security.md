@@ -13,8 +13,11 @@ Pre-launch and ongoing security checklist.
    client.
 4. **Row Level Security.** See the full treatment in `database.md`; this
    item exists here as a checklist entry pointing there.
-5. **Encryption at rest** for sensitive fields (personal data, tokens),
-   not just relying on provider-level disk encryption alone.
+5. **Protect sensitive data at rest** according to its classification,
+   threat model, storage architecture, and legal or contractual duties.
+   Provider-managed disk encryption may be sufficient for some systems;
+   use field-level encryption when it mitigates a real threat and keys can
+   be managed separately and safely.
 6. **Authentication enforced server-side** on every request. Never trust
    a client-side check alone, such as hiding a button, to gate a
    protected action.

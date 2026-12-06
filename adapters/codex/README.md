@@ -1,12 +1,13 @@
 # OpenAI Codex adapter
 
-This adapter installs (merges) Ironclad into the global
-`~/.codex/AGENTS.md` file. Same reasoning as the Copilot adapter: this
-file does not depend on unverified import behavior at global scope.
-`AGENTS.md.template` inlines `language.md` and a condensed version of
-`ai-usage-policy.md`, and includes the `task-routing.md` table with
-absolute paths to the canonical content location
-(`~/.ironclad/content/`, see `installer/install.js`).
+This adapter installs an on-demand Codex skill at
+`~/.agents/skills/ironclad` and merges a short cross-cutting reminder into
+global `~/.codex/AGENTS.md`. Codex discovers skill names and descriptions
+for routing, then loads the skill instructions and referenced content
+when selected. The installer refuses to overwrite an existing skill
+without its own manifest and preserves files whose hashes differ from the
+previous Ironclad install manifest, along with untracked files in that
+skill directory.
 
 The installer wraps this adapter's contribution in
 `<!-- IRONCLAD START -->` / `<!-- IRONCLAD END -->` markers so re-running
@@ -15,15 +16,11 @@ it replaces only that block and leaves the rest of the user's
 
 ## Known limitations
 
-- Codex enforces a 32 KB cap on project-level `AGENTS.md` files and
-  truncates silently past it. Whether the same cap applies to the global
-  `~/.codex/AGENTS.md` has not been confirmed independently here; the
-  installer checks the resulting file size and warns the user if the
-  Ironclad block would push it near or past 32 KB regardless, rather than
-  assuming the cap does or does not apply.
-- Codex's support (or lack of support) for an import syntax at this
-  global scope is unconfirmed. This adapter is written to work without
-  depending on one.
+- Codex documentation describes a size cap for instruction files loaded
+  from `~/.codex` and the project but does not give its exact value on
+  that page. The installer warns when the global file reaches 30 KiB;
+  keep global instructions concise and verify current behavior before
+  changing that threshold.
 
 ## Where to check for updates
 

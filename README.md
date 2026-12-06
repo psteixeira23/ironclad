@@ -7,18 +7,21 @@
 
 An AI coding agent writes code that compiles, passes review, and still ships a table with no pagination or a duplicate CNPJ in the database.
 
-Measured at `full`, the default through 1.6.2: quality barely moved (0.884 without this content set vs. 0.904 with it) while cost doubled, so quality per dollar fell by half. That's why `core` is the default now, see "A measurement" below.
+`core`, not `full`, is the default.
 
 Ironclad is a portable engineering governance toolkit for AI coding agents: a consistent set of architecture, security, testing, and process rules in one place, with a thin, harness-specific adapter per AI coding tool, so the same standards apply everywhere without being rewritten per project or per tool. Two things put it in charge rather than just on the record:
 
 - **An intensity dial that governs how the agent works, not only which files it reads.** `core` (the default) plans and asks less, deferring to the escalation order in `ai-usage-policy.md`; `max` runs the alignment protocol on every non-trivial task and reviews its own output before calling anything done. The confirmation protocol for schema changes, new dependencies, and anything else irreversible holds the same at every level, see "Intensity levels" below.
-- **Installation that does not depend on the harness deciding to load it.** Automatic skill invocation is probabilistic: in the same measurement, an identical prompt made the skill read ten files in one repetition and zero in the next. `ironclad init` writes a short, deterministic reminder into the project's `CLAUDE.md` instead, so the standard is consulted every time, see "Getting started" below.
+- **Installation that does not depend on the harness deciding to load it.** Automatic skill invocation is probabilistic: an identical prompt can make the skill read every file in one repetition and none in the next. `ironclad init` writes a short, deterministic reminder into the project's `CLAUDE.md` instead, so the standard is consulted every time, see "Getting started" below.
 
 ## Support
 
 If Ironclad saves you time, you can buy the developer a coffee. It is
-optional and always will be. The project stays free and MIT-licensed
-either way.
+optional. The public license permits noncommercial use. Commercial use
+such as selling, paid licensing, monetized distribution, or paid services
+based on Ironclad requires prior written permission and a separate
+agreement with a royalty percentage. See
+[commercial licensing](COMMERCIAL-LICENSING.md).
 
 ![Buy me a coffee](assets/ironclad-coffee-button.png)
 
@@ -50,18 +53,21 @@ Ironclad keeps the actual rules in one place, [`content/`](content/), and genera
   | `language.md`         | English-only rule for all project content and output.                                                                                         |
   | `plan.md`             | Alignment protocol run before coding: one question at a time, a short plan, then a go-ahead.                                                  |
   | `intensity.md`        | The three intensity levels (core, full, max) and how the active level is selected.                                                           |
-  | `architecture.md`     | Layered architecture, dependency rule, SOLID.                                                                                                 |
+  | `architecture.md`     | Paradigm-aware design, dependency direction, SOLID when it fits.                                                                                                 |
   | `backend.md`          | Server-side validation, IDOR, mass assignment, error handling, sessions, passwords, CSRF, CORS, SSRF, path traversal, dynamic code execution. |
   | `frontend.md`         | XSS/output escaping, client-side storage, third-party script integrity, component structure.                                                  |
   | `database.md`         | Schema design, indexing, N+1 prevention, migrations, Row Level Security, preventing duplicate records under concurrency.                      |
   | `concurrency.md`      | Check-then-act in both shapes, atomic conditional updates, pessimistic and optimistic locking, concurrency testing.                           |
   | `security.md`         | Pre-launch and ongoing security checklist.                                                                                                    |
-  | `testing.md`          | TDD, test scope, fragile tests, the coverage floor.                                                                                           |
+  | `testing.md`          | TDD, test scope, flaky or infeasible reproductions, meaningful coverage.                                                                                           |
   | `debug.md`            | Systematic debugging, local and production incidents.                                                                                         |
   | `refactor.md`         | Behavior-preserving change, characterization tests for legacy code.                                                                           |
   | `commits.md`          | Conventional Commits format, message content and length.                                                                                      |
   | `observability.md`    | Instrumenting a system and detecting when something is wrong.                                                                                 |
   | `resilience.md`       | Timeouts, retries, idempotency, graceful degradation for outbound calls.                                                                      |
+  | `mobile.md`           | Native app lifecycle, permissions, offline behavior, accessibility, and platform testing.                                                     |
+  | `data-ml.md`          | Data pipelines, notebooks, model evaluation, reproducibility, and privacy boundaries.                                                        |
+  | `operations.md`       | Shell and CLI tools, CI/CD, infrastructure, deployment, release, and rollback.                                                               |
   | `lgpd.md`             | Personal data protection (LGPD, GDPR, or equivalent), with extra guidance when minors are among the project's users.                          |
   | `ai-usage-policy.md`  | Team accountability for AI-generated code, and how the assistant should operate.                                                              |
   | `review-checklist.md` | The full code review checklist.                                                                                                               |
@@ -77,11 +83,9 @@ Ironclad keeps the actual rules in one place, [`content/`](content/), and genera
 
 | Harness        | Status                                                                                                                                            |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code    | Tested: installs as a personal skill (`/ironclad`)                                                                                            |
-| GitHub Copilot | Tested for always-on instructions; on-demand `/ironclad` invocation is limited to repository scope, see `adapters/copilot/README.md`           |
-| OpenAI Codex   | Tested via global `AGENTS.md`; subject to a 32 KB instruction file limit, see `adapters/codex/README.md`                                       |
-
-Installation is exercised in CI on Linux, macOS, and Windows, see "Testing" below.
+| Claude Code    | Personal skill (`/ironclad`)                                                                                                                  |
+| GitHub Copilot | Always-on instructions; on-demand `/ironclad` invocation is limited to repository scope, see `adapters/copilot/README.md`                     |
+| OpenAI Codex   | Concise global `AGENTS.md` and on-demand native skill; loaded instruction files have a size cap, see `adapters/codex/README.md`                 |
 
 ## Getting started
 
@@ -121,88 +125,23 @@ file at the project root (or per session with `/ironclad core|full|max`
 on Claude Code), defaulting to `core`. The level decides both how much
 guidance loads and how the agent works:
 
-- `core` (default): the security floor plus only the single most
-  task-specific file. The agent plans only when the requirement is
-  genuinely ambiguous after reading the code, and prefers stating an
-  assumption over asking. Lowest token cost and fewest interruptions.
-  Measured at `full` (the previous default) across 100 executions,
-  this content set made no detectable difference to quality (0.884
-  without it vs. 0.904 with it, p = 0.44, paired permutation test by
-  task) while doubling cost per execution against no skill at all.
-  `full` loads 6 to 12 files in a task that actually consults the
-  skill, floor included (observed range from two of the three rounds,
-  reprocessed; not a guarantee, and automatic invocation does not
-  always consult it at all, see below); `core` loads the floor plus 1
-  task-specific file by definition. See "A measurement" below.
-- `full`: the floor plus every file a task maps to, with the standard
-  planning and confirmation behavior. Select it deliberately for work
-  whose architectural surface is wide enough that `core`'s single file
-  is not enough on its own.
-- `max`: everything `full` loads, plus the alignment protocol on any
-  non-trivial task, the review checklist applied to the agent's own
-  output before it reports completion, and a mandatory coverage floor.
-  For critical or personal-data work.
+- `core` (default): the floor, a primary file for each distinct
+  behavior, `testing.md` for non-trivial code changes, and directly
+  applicable risk overlays. It skips unrelated supporting guidance.
+- `full`: everything `core` loads plus all supporting files mapped to
+  directly matching task routes.
+- `max`: everything `full` loads, plus the review checklist applied to
+  the changed surface and the coverage threshold already set by the
+  project. It does not invent a universal percentage.
 
-At every level, the agent applies the same scope discipline before
-reporting a task as done: nothing outside the task was touched.
+At every level, the agent is instructed to keep changes within the task
+scope. Review the diff to verify what was actually touched.
 
-The security floor (`ai-usage-policy.md`, `language.md`, `security.md`,
-and `lgpd.md` when personal data is involved) loads at every level, and
-no level relaxes confirmation for a schema change, a destructive
-migration, a new dependency, or anything else irreversible. The dial
-trades thoroughness for speed, never safety. See `content/intensity.md`.
-
-## A measurement
-
-Three rounds, 100 executions, blind evaluation, pre-registered with a
-hash. Four separate findings, kept separate because they are not the
-same effect:
-
-- **This content set made no detectable difference to quality**,
-  measured at `full`: 0.884 without it vs. 0.904 with it (p = 0.44,
-  paired permutation test by task). What *did* move, measurably:
-  ordering validated against a closed list, a response size limit,
-  and a uniqueness constraint enforced at the database level. Both
-  get cited here, what moved and what did not.
-- **`full` cost 2.03x more per execution** than no skill at all
-  ($0.4860 vs. $0.2394). `full` loads 6 to 12 content files in a task
-  that actually consults the skill, floor included (observed range
-  from two of the three rounds, reprocessed; not a guarantee; counts
-  only the content files read, not the `SKILL.md` loaded by the Skill
-  tool itself; the next finding below covers tasks that consult it
-  zero times). `core` loads
-  the floor plus one task-specific file per matching
-  `task-routing.md` row by definition (more than one for a task that
-  spans multiple topics). That file-count gap is why `core` is the
-  default now, not the content cuts below, which are a separate,
-  smaller effect.
-- **Automatic invocation is probabilistic, not a prompt-wording
-  problem.** The same prompt made the skill read ten files in one
-  repetition and zero in the next. `ironclad init` fixes this by
-  writing the reminder directly into the project, see "Getting
-  started" above.
-- **The always-on floor shrank by evidence, not by size or style.**
-  Two sections were removed from `content/ai-usage-policy.md` because
-  72 of 72 measured executions, with or without the skill, never
-  produced the error they guarded against: an invented symbol, a stub
-  or TODO left behind, or a false claim that tests passed. 374 lines /
-  19,133 characters before, 331 lines / 17,111 characters after, 11.5%
-  fewer lines, 10.6% fewer characters, independent of which intensity
-  level is selected. See `CHANGELOG.md` for the itemized cuts.
-
-## Testing
-
-Two suites guard the mechanism:
-
-- An installer smoke test runs the installer into an isolated home
-  directory and asserts it lands the expected files for all three
-  harnesses. Run it with `cd installer && npm test`.
-- A hook test drives the `pre-push` version-bump logic through `fix`,
-  `feat`, breaking, no-op, and idempotent cases. Run it with
-  `bash scripts/test-hook.sh`.
-
-Both run in CI on every push and pull request: the installer smoke test
-on Linux, macOS, and Windows, the hook test on Linux and macOS.
+A concise security and privacy floor loads at every level; detailed
+guidance loads when a task crosses its boundary. Intensity changes how
+much supporting guidance loads; it does not waive safeguards that apply
+to the task. These instructions guide the agent but cannot guarantee
+that every risk is identified. See `content/intensity.md`.
 
 ## Versioning
 
@@ -228,4 +167,11 @@ Coordinator of Software Engineering
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+Ironclad is source-available, not open-source licensed, under the PolyForm
+Noncommercial License 1.0.0. Commercial sale or monetization requires a
+separate written license signed by Patrick de Souza Teixeira; see
+[LICENSE](LICENSE) and [commercial licensing](COMMERCIAL-LICENSING.md).
+Each commercial agreement must define a non-zero royalty percentage and
+its calculation basis. The public license includes specified permissions
+for certain organizations; see [LICENSE](LICENSE). Earlier releases
+distributed under MIT remain under the license included with those copies.
