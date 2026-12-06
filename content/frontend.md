@@ -26,14 +26,12 @@ of framework.
 
 ## Third-party scripts and dynamic code execution
 
-- Any script loaded from a third-party CDN or external origin includes
-  a Subresource Integrity (`integrity` attribute) hash, so a
-  compromised or silently altered version of that script fails to
-  load instead of executing.
-- Never pass user-supplied or externally-sourced data to `eval()`,
-  `new Function()`, or `setTimeout`/`setInterval` called with a string
-  argument. Use `JSON.parse` to parse untrusted JSON-like data, never
-  `eval`.
+- Every script tag that points to a third-party origin carries a Subresource
+  Integrity (`integrity`) hash, so a tampered copy is rejected by the browser.
+- Do not build code from strings. Untrusted input, user-supplied or from an
+  external source, never reaches `eval()`, `new Function()`, or a string
+  argument to `setTimeout` or `setInterval`. Parse untrusted JSON with
+  `JSON.parse`.
 
 ## Client-side storage
 
