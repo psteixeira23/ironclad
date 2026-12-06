@@ -82,9 +82,12 @@ esac
 new_version="${major}.${minor}.${patch}"
 echo "$new_version" > "$VERSION_FILE"
 
-node "$REPO_ROOT/scripts/build-plugin.js" >/dev/null
+if [[ -f "$REPO_ROOT/scripts/build-plugin.js" ]]; then
+  node "$REPO_ROOT/scripts/build-plugin.js" >/dev/null
+  git -C "$REPO_ROOT" add plugins/
+fi
 
-git -C "$REPO_ROOT" add VERSION plugins/
+git -C "$REPO_ROOT" add VERSION
 git -C "$REPO_ROOT" commit -m "${BUMP_COMMIT_PREFIX} ${new_version}" --quiet
 
 echo ""
