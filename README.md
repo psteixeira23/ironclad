@@ -11,7 +11,7 @@ An AI coding agent writes code that compiles, passes review, and still ships a t
 
 Ironclad is a portable engineering governance toolkit for AI coding agents: a consistent set of architecture, security, testing, and process rules in one place, with a thin, harness-specific adapter per AI coding tool, so the same standards apply everywhere without being rewritten per project or per tool. Two things put it in charge rather than just on the record:
 
-- **An intensity dial that governs how the agent works, not only which files it reads.** `core` (the default) plans and asks less, deferring to the escalation order in `ai-usage-policy.md`; `max` additionally applies the full review checklist to the changed surface before calling anything done. The confirmation protocol for schema changes, new dependencies, and anything else irreversible holds the same at every level, see "Intensity levels" below.
+- **An intensity dial that governs how the agent works, not only which files it reads.** `core` (the default) plans and asks less, deferring to the confirmation protocol in `ai-usage-policy.md`; `max` additionally applies the full review checklist to the changed surface before calling anything done. The confirmation protocol for schema changes, new dependencies, and anything else irreversible holds the same at every level, see "Intensity levels" below.
 - **Installation that does not depend on the harness deciding to load it.** Automatic skill invocation is probabilistic: an identical prompt can make the skill read every file in one repetition and none in the next. `ironclad init` writes a short, deterministic reminder into the project's `CLAUDE.md` instead, so the standard is consulted every time, see "Getting started" below.
 
 ## Support

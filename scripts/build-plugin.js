@@ -35,12 +35,12 @@ const KEYWORDS = ['engineering-standards', 'code-quality', 'security', 'testing'
 function writePluginManifest() {
   const manifestPath = path.join(PLUGIN_DIR, '.claude-plugin', 'plugin.json');
   const version = fs.readFileSync(path.join(REPO_ROOT, 'VERSION'), 'utf8').trim();
-  const { name, author, ...rest } = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const { name, ...rest } = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  rest.author = { ...rest.author, url: AUTHOR_LINKEDIN_URL };
   const manifest = {
     name: PLUGIN_NAME,
     displayName: PLUGIN_DISPLAY_NAME,
     ...rest,
-    author: { ...author, url: AUTHOR_LINKEDIN_URL },
     repository: REPO_URL,
     homepage: REPO_URL,
     documentationUrl: `${REPO_URL}#readme`,

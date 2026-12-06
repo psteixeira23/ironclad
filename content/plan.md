@@ -25,7 +25,7 @@ payoff, and it trains them to ignore the protocol.
   gets a real answer.
 - Ask only what changes the implementation. If a detail is low-stakes and
   easily reversible, state the assumption in one line instead of asking,
-  per the escalation order in `ai-usage-policy.md`.
+  per `ai-usage-policy.md`'s guidance for resolving the unknown.
 - Stop asking as soon as you have enough to proceed. The goal is
   alignment, not interrogation for its own sake.
 
