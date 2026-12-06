@@ -2,12 +2,14 @@
 
 ## Process
 
-- **TDD**: write the failing test before the implementation for new
-  logic (red, green, refactor). Trivial glue code with no branching logic
-  is the only exception.
-- Fixing a bug starts with a test that reproduces it, then the fix makes
-  that test pass. A bug fix without a reproducing test does not prove the
-  bug is fixed, and does nothing to stop it from coming back.
+- **TDD**: for deterministic, non-trivial behavior, write the smallest
+  failing test before the implementation (red, green, refactor). Trivial
+  glue is an exception.
+- Fixing a bug starts with a reproducing test when the failure can be
+  reproduced. For intermittent or environment-bound failures, use the
+  closest deterministic boundary, invariant, or regression signal and
+  state what the test cannot prove. Do not keep retrying an impossible
+  reproduction or write a test that passes without checking behavior.
 
 ## What a test should verify
 
@@ -55,28 +57,20 @@ It does not replace concurrency testing. Generated inputs still run
 sequentially, so a property-based suite cannot catch a race, see
 `concurrency.md`.
 
-## Minimum coverage floor
+## Coverage expectations
 
-Set an explicit minimum coverage floor for this project, and treat it
-as a floor, not a target to optimize toward. There is no single number
-that fits every project: a project handling personal data, payments,
-or safety-critical logic warrants a high floor, explicitly stated for
-that project; an early-stage prototype being actively reshaped warrants
-a lower one so the number does not become a reason to write shallow
-tests just to hit it.
+Follow a coverage threshold already set by the project. If none exists,
+do not invent a universal percentage or change configuration just to
+raise the number. Identify critical behavior and changed paths, test
+their meaningful branches, and recommend a project-level threshold only
+when the task or risk assessment calls for one.
 
-If no floor has been set for this project, default to 80%, a widely
-recognized general baseline, not a number chosen for any specific
-project's risk profile. Treat this default as a starting point to
-revisit once the project's actual risk profile is clear, not as a
-permanent substitute for deciding deliberately.
-
-Whatever the floor is, treat any test written to close a coverage gap
-with the same scrutiny as any other test: it must actually fail if the
-logic it covers is wrong. A high coverage number produced by shallow,
-assertion-free tests is a worse outcome than a lower number produced by
-tests that genuinely verify behavior. When coverage and test quality
-conflict, quality wins, and that conflict itself is worth flagging
-rather than resolving silently in favor of the number.
+Treat any test written to close a coverage gap with the same scrutiny as
+any other test: it must actually fail if the logic it covers is wrong. A
+high coverage number produced by shallow, assertion-free tests is a
+worse outcome than a lower number produced by tests that genuinely
+verify behavior. When coverage and test quality conflict, quality wins,
+and that conflict itself is worth flagging rather than resolving
+silently in favor of the number.
 
 Related: `architecture.md`, `review-checklist.md`, `ai-usage-policy.md`.

@@ -6,14 +6,14 @@ changed before; the installer resolves it at install time rather than
 this adapter hardcoding one, see `installer/README.md`.
 
 Because this file loads at a global scope with no fixed project structure
-underneath it, `instructions.md.template` does not rely on an unverified
-`@`-style relative import. Instead it inlines the full text of
-`language.md` and a condensed version of `ai-usage-policy.md`, and
-includes the full `task-routing.md` table with each row's "Read" column
-pointing to the absolute path where the installer places the canonical
-content (`~/.ironclad/content/`, see `installer/install.js`). An agent
-with file-reading tools can act on an explicit absolute path even without
-confirmed special import syntax at this scope.
+underneath it, the adapter does not rely on an unverified `@`-style
+relative import. It inlines the concise floor and a compact intensity
+rule. The installer renders the routing table from the marked section in
+`content/task-routing.md` and names the canonical `~/.ironclad/content/`
+directory once; route filenames are resolved relative to it. An agent with
+file-reading tools can use those paths only when that directory exists and is
+readable in its environment; the path is not portable to every remote agent
+environment.
 
 The installer wraps this adapter's contribution in
 `<!-- IRONCLAD START -->` / `<!-- IRONCLAD END -->` markers so re-running

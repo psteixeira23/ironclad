@@ -1,10 +1,10 @@
 # Architecture
 
-Apply these principles in every codebase this content is installed into, regardless of language or framework.
+Apply these principles in any codebase, while following its established paradigm, language idioms, and repository conventions. The patterns below are options for managing complexity, not a required architecture.
 
-## Layered architecture
+## Structural boundaries, including layered designs
 
-Ironclad assumes a layered architecture, close to what Clean Architecture and hexagonal architecture describe, adapted to be practical rather than dogmatic. The goal is separation of concerns: business rules should not know or care how they are triggered (HTTP, a queue message, a CLI) or how their data is persisted (Postgres, a cache, a third-party API).
+When a system has distinct business rules, use cases, interfaces, and infrastructure, separating those concerns can keep changes local. Functional, event-driven, actor-based, dataflow, serverless, and other designs may be a better fit. Preserve the architecture already working in the repository; do not introduce layers or abstractions to satisfy a pattern by name.
 
 ### Layers
 
@@ -50,7 +50,7 @@ def create_order_use_case(order_repo: OrderRepository, data: OrderData):
 
 SOLID and Clean Architecture are not a license for unnecessary abstraction. The simplest design that correctly satisfies the actual requirement is the right one. Over-engineering a small, stable problem is itself a violation of maintainability, the very thing these principles exist to protect.
 
-Before building new feature work, state what is explicitly out of scope alongside what is being built: which modes, configuration options, extensibility points, or polish are being omitted because the current requirement does not need them. Add a mode, a config surface, or a dependency later, when something concrete needs it, not in advance of that need.
+For a feature with meaningful scope or design choices, state the behavior being added and the main boundary of the change. Do not enumerate omitted options for a small, clearly specified change. Add modes, configuration, dependencies, and extensibility only when a concrete requirement needs them.
 
 ## What must not depend on the model being right
 

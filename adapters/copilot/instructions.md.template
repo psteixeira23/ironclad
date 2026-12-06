@@ -8,87 +8,16 @@ canonical content by absolute path for everything else.
 
 ## Ironclad engineering standards
 
-### Language
-
-All project content and output — code, comments, commit messages,
-identifiers, documentation, and chat responses when producing project
-artifacts — is written in English, regardless of what language the user
-writes their prompts in. This keeps code searchable and diffs reviewable
-across contributors who do not share a first language.
-
-### AI usage policy (condensed)
-
-- The AI assistant supports engineering decisions, it does not replace
-  engineering ownership. The developer who accepts, modifies, merges, or
-  deploys code remains responsible for it, whether or not AI generated
-  it. AI-generated code gets the same review, tests, and standards as any
-  other code.
-- Never paste real personal data (student/guardian data, or any other
-  personal data this project handles) into a chat session
-  to debug an issue; use synthetic or anonymized data instead.
-- Confirmation protocol: a short plan and explicit go-ahead is required
-  before coding for database schema changes, new dependencies,
-  architectural decisions, removing or significantly restructuring
-  existing code, major version upgrades of a language/runtime/framework,
-  or any genuinely ambiguous requirement. Not required for bug fixes with
-  a clear reproduction, a missing test, small isolated functions, or
-  formatting. When a plan is required, align first by asking one question
-  at a time, then present a short plan and wait, see
-  `{{CONTENT_DIR}}/plan.md`.
-- State low-stakes assumptions in one line instead of silently picking
-  one or stopping to ask.
-- If the same approach fails twice in a row, stop and report instead of
-  trying further variations unprompted.
-- Touch only what the task requires; flag unrelated cleanup as a
-  suggestion instead of doing it inline. Do not generate unrequested
-  README files, docstrings, or comments.
-- Prefer the most recent stable or long-term-support version of a
-  language, runtime, or framework that still receives security patches.
-  Dependencies stay pinned in a lockfile; updates are deliberate.
-- Read only the part of a file you need, do not re-read what is already
-  in context, and show diffs rather than reprinting unchanged files.
-  Cheap on output, never cheap on verification.
-- Before reporting a task done: nothing touched outside the task.
+{{FLOOR}}
 
 ### Intensity
 
-Ironclad runs at one of three intensity levels: `core`, `full`, or
-`max`. The level controls how much of the adjustable guidance applies,
-it never drops the floor. `language.md`, `ai-usage-policy.md`, and
-`security.md` (plus `lgpd.md` when the project handles personal data)
-apply at every level. The level is read from an `.ironclad` file at the
-project root (its first non-empty, non-comment line names the level), and
-defaults to `core` when that file is absent or the value is not
-recognized. At `core`, consult only the single most task-specific file
-for a task; at `full`, every file the task maps to; at `max`, also apply
-`review-checklist.md` and treat the coverage floor as mandatory. See
-`{{CONTENT_DIR}}/intensity.md`.
+Read `.ironclad` at the project root; default to `core`. `core` reads the primary guidance for each distinct behavior, `testing.md` for non-trivial code changes, and directly applicable risk overlays. `full` adds supporting guidance for matched routes. `max` applies `review-checklist.md` to changed files and follows the project's existing coverage threshold. No level skips relevant safety guidance. See `{{CONTENT_DIR}}/intensity.md`.
 
 ### Task routing
 
-Before starting a task, read the files below. Always read
-`ai-usage-policy.md` and `language.md` at the paths given, regardless of
-task type, they apply to everything.
+Canonical content directory: `{{CONTENT_DIR}}`. Resolve route filenames below relative to it. Use this canonical route table. Load its primary files and directly applicable risk overlays for the behavior being changed; do not load unrelated routes.
 
-| Task type | Read |
-|---|---|
-| Planning or aligning on a non-trivial task before writing code | {{CONTENT_DIR}}/plan.md, {{CONTENT_DIR}}/ai-usage-policy.md |
-| API or backend implementation | {{CONTENT_DIR}}/architecture.md, {{CONTENT_DIR}}/backend.md |
-| Frontend, UI, or rendering-layer work | {{CONTENT_DIR}}/architecture.md, {{CONTENT_DIR}}/frontend.md |
-| Database or query work | {{CONTENT_DIR}}/architecture.md, {{CONTENT_DIR}}/database.md |
-| Concurrency, locking, or code that can run more than once at the same time | {{CONTENT_DIR}}/concurrency.md, {{CONTENT_DIR}}/database.md |
-| Authentication or security-sensitive work | {{CONTENT_DIR}}/architecture.md, {{CONTENT_DIR}}/security.md |
-| Writing or fixing tests | {{CONTENT_DIR}}/architecture.md, {{CONTENT_DIR}}/testing.md |
-| Debugging an issue or a production incident | {{CONTENT_DIR}}/debug.md, {{CONTENT_DIR}}/testing.md |
-| Refactoring existing code | {{CONTENT_DIR}}/refactor.md, {{CONTENT_DIR}}/testing.md, {{CONTENT_DIR}}/architecture.md |
-| Writing a commit message | {{CONTENT_DIR}}/commits.md |
-| Logging or monitoring | {{CONTENT_DIR}}/observability.md |
-| External integration (email, SMS, calendar, or similar) | {{CONTENT_DIR}}/backend.md, {{CONTENT_DIR}}/resilience.md |
-| Anything touching personal data (student/guardian data, or any other personal data this project handles) | {{CONTENT_DIR}}/lgpd.md, {{CONTENT_DIR}}/security.md |
-| Code review | {{CONTENT_DIR}}/review-checklist.md |
-| Setting up a quality gate, CI check, or commit hook | {{CONTENT_DIR}}/quality-gate.md |
-
-Canonical content directory: `{{CONTENT_DIR}}`. Read the specific file(s)
-listed above for the task at hand before writing code.
+{{TASK_ROUTING}}
 
 <!-- IRONCLAD END -->

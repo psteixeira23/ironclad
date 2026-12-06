@@ -6,8 +6,8 @@ on:
   pull_request:
 
 jobs:
-  smoke:
-    name: Installer smoke test (${{ matrix.os }})
+  installer:
+    name: Installer tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -18,8 +18,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Run installer smoke test
-        run: node installer/test/smoke.test.js
+      - name: Run installer tests (smoke, init, selection, core-definition)
+        run: npm test
+        working-directory: installer
 
   hook:
     name: Version-bump hook test (${{ matrix.os }})
