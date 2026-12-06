@@ -1,0 +1,10 @@
+{
+  "name": "ironclad",
+  "version": "3.0.1",
+  "description": "Engineering guidance the agent consults by task: a baseline of AI-use, language, security, and data-protection rules, plus task-routed rules for architecture, backend, frontend, database, concurrency, testing, and more.",
+  "author": {
+    "name": "Patrick de Souza Teixeira"
+  },
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "icon": "./.claude-plugin/icon.png"
+}

@@ -111,8 +111,11 @@ function installBinCommand() {
   }
 }
 
-function installClaude() {
-  const skillDir = path.join(os.homedir(), '.claude', 'skills', 'ironclad');
+// Writes the Claude Code skill (SKILL.md plus the flat content files it
+// reads) into skillDir. Shared by installClaude() below and by
+// scripts/build-plugin.js, so the plugin bundle's skill copy is generated
+// from the same source instead of duplicated by hand.
+function writeClaudeSkillFiles(skillDir) {
   fs.mkdirSync(skillDir, { recursive: true });
 
   const templatePath = path.join(ADAPTERS_DIR, 'claude', 'SKILL.md.template');
@@ -120,6 +123,11 @@ function installClaude() {
   fs.writeFileSync(path.join(skillDir, 'SKILL.md'), template, 'utf8');
 
   copyDirFlat(CONTENT_SRC, skillDir);
+}
+
+function installClaude() {
+  const skillDir = path.join(os.homedir(), '.claude', 'skills', 'ironclad');
+  writeClaudeSkillFiles(skillDir);
 
   log(`Claude Code skill installed at ${skillDir}`);
   log('Run `ironclad init` inside each project where Ironclad should apply,');
@@ -625,7 +633,11 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error('Ironclad installer failed:', err);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error('Ironclad installer failed:', err);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { writeClaudeSkillFiles, copyDirFlat, REPO_ROOT, CONTENT_SRC, ADAPTERS_DIR };

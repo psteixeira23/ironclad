@@ -1,0 +1,73 @@
+'use strict';
+
+// Proves plugins/ironclad/skills/ironclad and plugins/ironclad/LICENSE are
+// byte-identical to what the generator (scripts/build-plugin.js, backed by
+// installer/install.js's writeClaudeSkillFiles) produces from the single
+// source of truth: content/, adapters/claude/SKILL.md.template, and the
+// root LICENSE. A stale committed copy, or a hand-duplicated file that
+// drifted from its source, fails this test.
+
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const REPO_ROOT = path.join(__dirname, '..', '..');
+const { writeClaudeSkillFiles } = require(path.join(REPO_ROOT, 'installer', 'install.js'));
+
+function readDirFlat(dir) {
+  const out = {};
+  for (const name of fs.readdirSync(dir)) {
+    out[name] = fs.readFileSync(path.join(dir, name), 'utf8');
+  }
+  return out;
+}
+
+function assertDirsEqual(expectedDir, actualDir, label) {
+  const expected = readDirFlat(expectedDir);
+  const actual = readDirFlat(actualDir);
+  const expectedNames = Object.keys(expected).sort();
+  const actualNames = Object.keys(actual).sort();
+  assert.deepStrictEqual(
+    actualNames,
+    expectedNames,
+    `${label}: file list differs (committed copy is out of sync with the generator)`
+  );
+  for (const name of expectedNames) {
+    assert.strictEqual(
+      actual[name],
+      expected[name],
+      `${label}: ${name} differs from what the generator produces`
+    );
+  }
+}
+
+// Fails deliberately when the committed copy drifts: tamper with it and
+// confirm this test fails, before trusting that it passes for the right
+// reason. See temp/diretorio/decisoes.md for that run's output.
+
+const freshDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-plugin-sync-'));
+try {
+  const skillDir = path.join(freshDir, 'skills', 'ironclad');
+  writeClaudeSkillFiles(skillDir);
+
+  const committedSkillDir = path.join(REPO_ROOT, 'plugins', 'ironclad', 'skills', 'ironclad');
+  assertDirsEqual(skillDir, committedSkillDir, 'plugins/ironclad/skills/ironclad');
+
+  const rootLicense = fs.readFileSync(path.join(REPO_ROOT, 'LICENSE'), 'utf8');
+  const pluginLicense = fs.readFileSync(path.join(REPO_ROOT, 'plugins', 'ironclad', 'LICENSE'), 'utf8');
+  assert.strictEqual(pluginLicense, rootLicense, 'plugins/ironclad/LICENSE differs from the root LICENSE');
+
+  const version = fs.readFileSync(path.join(REPO_ROOT, 'VERSION'), 'utf8').trim();
+  const pluginManifest = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, 'plugins', 'ironclad', '.claude-plugin', 'plugin.json'), 'utf8')
+  );
+  assert.strictEqual(pluginManifest.version, version, 'plugin.json version differs from VERSION');
+
+  const iconPath = path.join(REPO_ROOT, 'plugins', 'ironclad', pluginManifest.icon.replace(/^\.\//, ''));
+  assert.ok(fs.existsSync(iconPath), `plugin.json icon path does not exist: ${iconPath}`);
+
+  console.log('plugin-sync: plugins/ironclad skill files, LICENSE, and manifest version match their sources');
+} finally {
+  fs.rmSync(freshDir, { recursive: true, force: true });
+}
