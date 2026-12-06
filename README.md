@@ -11,7 +11,7 @@ An AI coding agent writes code that compiles, passes review, and still ships a t
 
 Ironclad is a portable engineering governance toolkit for AI coding agents: a consistent set of architecture, security, testing, and process rules in one place, with a thin, harness-specific adapter per AI coding tool, so the same standards apply everywhere without being rewritten per project or per tool. Two things put it in charge rather than just on the record:
 
-- **An intensity dial that governs how the agent works, not only which files it reads.** `core` (the default) plans and asks less, deferring to the escalation order in `ai-usage-policy.md`; `max` runs the alignment protocol on every non-trivial task and reviews its own output before calling anything done. The confirmation protocol for schema changes, new dependencies, and anything else irreversible holds the same at every level, see "Intensity levels" below.
+- **An intensity dial that governs how the agent works, not only which files it reads.** `core` (the default) plans and asks less, deferring to the escalation order in `ai-usage-policy.md`; `max` additionally applies the full review checklist to the changed surface before calling anything done. The confirmation protocol for schema changes, new dependencies, and anything else irreversible holds the same at every level, see "Intensity levels" below.
 - **Installation that does not depend on the harness deciding to load it.** Automatic skill invocation is probabilistic: an identical prompt can make the skill read every file in one repetition and none in the next. `ironclad init` writes a short, deterministic reminder into the project's `CLAUDE.md` instead, so the standard is consulted every time, see "Getting started" below.
 
 ## Support
@@ -50,8 +50,10 @@ Ironclad keeps the actual rules in one place, [`content/`](content/), and genera
 
   | File                  | Covers                                                                                                                                        |
   | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `floor.md`            | The baseline loaded at every intensity level: AI use, language, security, and data protection.                                                |
   | `language.md`         | English-only rule for all project content and output.                                                                                         |
   | `plan.md`             | Alignment protocol run before coding: one question at a time, a short plan, then a go-ahead.                                                  |
+  | `before-reporting.md` | Checklist before reporting a task done: tests actually run, nothing stubbed or TODO, every symbol confirmed, change kept in scope.            |
   | `intensity.md`        | The three intensity levels (core, full, max) and how the active level is selected.                                                           |
   | `architecture.md`     | Paradigm-aware design, dependency direction, SOLID when it fits.                                                                                                 |
   | `backend.md`          | Server-side validation, IDOR, mass assignment, error handling, sessions, passwords, CSRF, CORS, SSRF, path traversal, dynamic code execution. |
@@ -71,7 +73,7 @@ Ironclad keeps the actual rules in one place, [`content/`](content/), and genera
   | `lgpd.md`             | Personal data protection (LGPD, GDPR, or equivalent), with extra guidance when minors are among the project's users.                          |
   | `ai-usage-policy.md`  | Team accountability for AI-generated code, and how the assistant should operate.                                                              |
   | `review-checklist.md` | The full code review checklist.                                                                                                               |
-  | `quality-gate.md`     | Automated pre-merge gate (compile/type + lint) that blocks undefined symbols and type errors, per stack.                                      |
+  | `quality-gate.md`     | The project's own build, type-check, test and lint tools to run before a change is accepted, chosen per language or stack.                     |
   | `task-routing.md`     | Table mapping task type to which files to read.                                                                                               |
 
 - **`adapters/`**, per-harness templates that reference `content/` rather than copying it.
