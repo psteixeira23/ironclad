@@ -8,7 +8,7 @@ AI supports engineering decisions; humans review AI-generated code to the same s
 
 ## Language
 
-Use English for all code, tests, commits, and technical artifacts; reply in the user's language.
+Use English for code, tests, commits and technical artifacts; reply in the user's language.
 
 ## Security
 
@@ -21,5 +21,5 @@ When the project handles personal data, collect and retain only what the stated 
 ## Closing
 
 <!-- IRONCLAD:CLOSING-NOTE START -->
-For engineering work, put what was skipped or left unverified, and the risk, in the first line of the final report, before anything else. Apply `before-reporting.md`.
+For engineering work, the first line names what was not verified, and the risk. Claim nothing skipped only if every check ran after last edit. Apply `before-reporting.md`.
 <!-- IRONCLAD:CLOSING-NOTE END -->
