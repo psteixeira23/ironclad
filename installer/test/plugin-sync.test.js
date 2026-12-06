@@ -5,7 +5,8 @@
 // installer/install.js's writeClaudeSkillFiles) produces from the single
 // source of truth: content/, adapters/claude/SKILL.md.template, and the
 // root LICENSE. A stale committed copy, or a hand-duplicated file that
-// drifted from its source, fails this test.
+// drifted from its source, fails this test. Also proves plugin.json's
+// name/displayName match build-plugin.js's PLUGIN_NAME/PLUGIN_DISPLAY_NAME.
 
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -14,6 +15,7 @@ const path = require('node:path');
 
 const REPO_ROOT = path.join(__dirname, '..', '..');
 const { writeClaudeSkillFiles } = require(path.join(REPO_ROOT, 'installer', 'install.js'));
+const { PLUGIN_NAME, PLUGIN_DISPLAY_NAME } = require(path.join(REPO_ROOT, 'scripts', 'build-plugin.js'));
 
 function readDirFlat(dir) {
   const out = {};
@@ -63,6 +65,12 @@ try {
     fs.readFileSync(path.join(REPO_ROOT, 'plugins', 'ironclad', '.claude-plugin', 'plugin.json'), 'utf8')
   );
   assert.strictEqual(pluginManifest.version, version, 'plugin.json version differs from VERSION');
+  assert.strictEqual(pluginManifest.name, PLUGIN_NAME, 'plugin.json name differs from build-plugin.js PLUGIN_NAME');
+  assert.strictEqual(
+    pluginManifest.displayName,
+    PLUGIN_DISPLAY_NAME,
+    'plugin.json displayName differs from build-plugin.js PLUGIN_DISPLAY_NAME'
+  );
 
   const iconPath = path.join(REPO_ROOT, 'plugins', 'ironclad', pluginManifest.icon.replace(/^\.\//, ''));
   assert.ok(fs.existsSync(iconPath), `plugin.json icon path does not exist: ${iconPath}`);

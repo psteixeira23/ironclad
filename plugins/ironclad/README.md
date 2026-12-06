@@ -1,10 +1,11 @@
-# Ironclad
+# Sir Clad Engineering Standards
 
-Ironclad is a skill: a set of engineering standards, written as Markdown
-files, that an agent reads before non-trivial, cross-cutting, or
-risk-bearing software work. `SKILL.md` routes each task to the files
-that apply, using `task-routing.md`'s table, instead of loading
-everything at once.
+Sir Clad is a plugin edition of the Ironclad skill: a set of
+engineering standards, written as Markdown files, that an agent reads
+before non-trivial, cross-cutting, or risk-bearing software work.
+`SKILL.md` routes each task to the files that apply, using
+`task-routing.md`'s table, instead of loading everything at once. Once
+installed, invoke it in Claude Code with `/sirclad:ironclad`.
 
 ## What is bundled
 
@@ -34,12 +35,13 @@ data anywhere.
 ## License
 
 PolyForm Noncommercial License 1.0.0. Commercial use such as selling,
-paid licensing, monetized distribution, or paid services based on
-Ironclad requires prior written permission and a separate agreement with
+paid licensing, monetized distribution, or paid services based on this
+plugin requires prior written permission and a separate agreement with
 a royalty percentage. See the included `LICENSE` file.
 
 ## Source
 
-The full repository, including the cross-platform installer, the
-deterministic project reminder, and adapters for other assistants, is at
-https://github.com/psteixeira23/ironclad.
+This is a plugin edition of the Ironclad skill, by Patrick de Souza
+Teixeira. The full repository, including the cross-platform installer,
+the deterministic project reminder, and adapters for other assistants,
+is at https://github.com/psteixeira23/ironclad.
