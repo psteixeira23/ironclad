@@ -21,7 +21,9 @@ optional. The public license permits noncommercial use. Commercial use
 such as selling, paid licensing, monetized distribution, or paid services
 based on Ironclad requires prior written permission and a separate
 agreement with a royalty percentage. See
-[commercial licensing](COMMERCIAL-LICENSING.md).
+[commercial licensing](COMMERCIAL-LICENSING.md). Use as a development tool
+in your own work, including paid or employer work, is covered by
+[ADDITIONAL-PERMISSIONS.md](ADDITIONAL-PERMISSIONS.md).
 
 ![Buy me a coffee](assets/ironclad-coffee-button.png)
 
@@ -172,7 +174,9 @@ Coordinator of Software Engineering
 Ironclad is source-available, not open-source licensed, under the PolyForm
 Noncommercial License 1.0.0. Commercial sale or monetization requires a
 separate written license signed by Patrick de Souza Teixeira; see
-[LICENSE](LICENSE) and [commercial licensing](COMMERCIAL-LICENSING.md).
+[LICENSE](LICENSE) and [commercial licensing](COMMERCIAL-LICENSING.md). Use
+as a development tool in your own work, including paid or employer work, is
+covered by [ADDITIONAL-PERMISSIONS.md](ADDITIONAL-PERMISSIONS.md).
 Each commercial agreement must define a non-zero royalty percentage and
 its calculation basis. The public license includes specified permissions
 for certain organizations; see [LICENSE](LICENSE). Earlier releases

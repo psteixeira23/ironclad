@@ -1,12 +1,14 @@
 'use strict';
 
-// Proves plugins/ironclad/skills/ironclad and plugins/ironclad/LICENSE are
-// byte-identical to what the generator (scripts/build-plugin.js, backed by
-// installer/install.js's writeClaudeSkillFiles) produces from the single
-// source of truth: content/, adapters/claude/SKILL.md.template, and the
-// root LICENSE. A stale committed copy, or a hand-duplicated file that
-// drifted from its source, fails this test. Also proves plugin.json's
-// name/displayName match build-plugin.js's PLUGIN_NAME/PLUGIN_DISPLAY_NAME.
+// Proves plugins/ironclad/skills/ironclad, plugins/ironclad/LICENSE, and
+// plugins/ironclad/ADDITIONAL-PERMISSIONS.md are byte-identical to what the
+// generator (scripts/build-plugin.js, backed by installer/install.js's
+// writeClaudeSkillFiles) produces from the single source of truth: content/,
+// adapters/claude/SKILL.md.template, the root LICENSE, and the root
+// ADDITIONAL-PERMISSIONS.md. A stale committed copy, or a hand-duplicated
+// file that drifted from its source, fails this test. Also proves
+// plugin.json's name/displayName match build-plugin.js's
+// PLUGIN_NAME/PLUGIN_DISPLAY_NAME.
 
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -60,6 +62,17 @@ try {
   const pluginLicense = fs.readFileSync(path.join(REPO_ROOT, 'plugins', 'ironclad', 'LICENSE'), 'utf8');
   assert.strictEqual(pluginLicense, rootLicense, 'plugins/ironclad/LICENSE differs from the root LICENSE');
 
+  const rootAdditionalPermissions = fs.readFileSync(path.join(REPO_ROOT, 'ADDITIONAL-PERMISSIONS.md'), 'utf8');
+  const pluginAdditionalPermissions = fs.readFileSync(
+    path.join(REPO_ROOT, 'plugins', 'ironclad', 'ADDITIONAL-PERMISSIONS.md'),
+    'utf8'
+  );
+  assert.strictEqual(
+    pluginAdditionalPermissions,
+    rootAdditionalPermissions,
+    'plugins/ironclad/ADDITIONAL-PERMISSIONS.md differs from the root ADDITIONAL-PERMISSIONS.md'
+  );
+
   const version = fs.readFileSync(path.join(REPO_ROOT, 'VERSION'), 'utf8').trim();
   const pluginManifest = JSON.parse(
     fs.readFileSync(path.join(REPO_ROOT, 'plugins', 'ironclad', '.claude-plugin', 'plugin.json'), 'utf8')
@@ -75,7 +88,9 @@ try {
   const iconPath = path.join(REPO_ROOT, 'plugins', 'ironclad', pluginManifest.icon.replace(/^\.\//, ''));
   assert.ok(fs.existsSync(iconPath), `plugin.json icon path does not exist: ${iconPath}`);
 
-  console.log('plugin-sync: plugins/ironclad skill files, LICENSE, and manifest version match their sources');
+  console.log(
+    'plugin-sync: plugins/ironclad skill files, LICENSE, ADDITIONAL-PERMISSIONS.md, and manifest version match their sources'
+  );
 } finally {
   fs.rmSync(freshDir, { recursive: true, force: true });
 }

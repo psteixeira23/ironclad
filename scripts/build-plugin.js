@@ -2,9 +2,10 @@
 'use strict';
 
 /**
- * Generates the plugin bundle's skill files, LICENSE copy, and manifest
- * name/displayName/version from the single source of truth (content/,
- * adapters/claude/, LICENSE, VERSION, PLUGIN_NAME below). Does not touch
+ * Generates the plugin bundle's skill files, LICENSE and
+ * ADDITIONAL-PERMISSIONS.md copies, and manifest name/displayName/version
+ * from the single source of truth (content/, adapters/claude/, LICENSE,
+ * ADDITIONAL-PERMISSIONS.md, VERSION, PLUGIN_NAME below). Does not touch
  * plugin.json's other fields, .claude-plugin/icon.png or README.md, which
  * are committed by hand under plugins/ironclad/.
  *
@@ -34,8 +35,12 @@ function writePluginManifest() {
 function build() {
   writeClaudeSkillFiles(path.join(PLUGIN_DIR, 'skills', 'ironclad'));
   fs.copyFileSync(path.join(REPO_ROOT, 'LICENSE'), path.join(PLUGIN_DIR, 'LICENSE'));
+  fs.copyFileSync(
+    path.join(REPO_ROOT, 'ADDITIONAL-PERMISSIONS.md'),
+    path.join(PLUGIN_DIR, 'ADDITIONAL-PERMISSIONS.md')
+  );
   writePluginManifest();
-  console.log(`Plugin skill files, LICENSE, and manifest name written to ${PLUGIN_DIR}`);
+  console.log(`Plugin skill files, LICENSE, ADDITIONAL-PERMISSIONS.md, and manifest name written to ${PLUGIN_DIR}`);
 }
 
 if (require.main === module) {
