@@ -25,6 +25,7 @@ Choose the most specific primary for each distinct behavior the task changes. Ad
 | External service or integration | `resilience.md` | `backend.md` for API boundaries; `observability.md` for failure signals |
 | Writing or changing tests | `testing.md` | `quality-gate.md` when changing CI or test tooling |
 | Code review | `review-checklist.md` | Add the domain primary when a finding needs deeper analysis |
+| Pull request review | `pr-review.md` | `review-checklist.md`, `pr-review-adversarial.md`, `pr-review-edge-cases.md`, `pr-review-verification-gap.md`, `pr-review-checklist.md`, `pr-review-editorial.md`, and matching domain primaries |
 | CI check or quality gate | `quality-gate.md` | `operations.md` for pipeline or deployment changes |
 | Logging or monitoring | `observability.md` | `security.md` and `lgpd.md` when logs can contain secrets or personal data |
 | Commit message | `commits.md` | — |

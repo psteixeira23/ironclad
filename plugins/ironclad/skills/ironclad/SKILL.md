@@ -78,6 +78,7 @@ what is available, not a request to apply a rule yet.
 | `lgpd.md` | Personal data protection (LGPD, GDPR, or equivalent), with extra guidance when minors are among the project's users. |
 | `ai-usage-policy.md` | Team accountability for AI-generated code, and how this assistant should operate. |
 | `review-checklist.md` | The full code review checklist, what `/ironclad review` applies. |
+| `pr-review.md` | Multi-lens pull request analysis workflow (`/ironclad pr-review`). |
 | `quality-gate.md` | Project-native build, type, test, and static checks across ecosystems. |
 | `task-routing.md` | Table mapping task type to which files to read. |
 
@@ -101,7 +102,7 @@ requests.
 One or more of: `architecture`, `plan`, `backend`, `frontend`, `database`,
 `security`, `testing`, `observability`, `resilience`, `lgpd`, `debug`,
 `refactor`, `commits`, `intensity`, `quality-gate`, `concurrency`, `mobile`, `data-ml`, `operations`,
-`review` (maps to `review-checklist.md`). Read
+`review` (maps to `review-checklist.md`), `pr-review` (maps to `pr-review.md`). Read
 every file named, plus `ai-usage-policy.md` and `language.md`, and
 apply them to the current task. Multiple topics may be given together,
 for example `/ironclad backend database`.
@@ -117,3 +118,9 @@ explicit go-ahead before writing any code.
 
 Read `review-checklist.md` and apply it to the current diff or recently
 changed files.
+
+## `/ironclad pr-review`
+
+Read `pr-review.md` and run the multi-lens pull request review workflow
+(staging diff and claims separately via `ironclad pr-review`, running
+the review lenses, and assembling the canonical JSON and Markdown report).

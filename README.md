@@ -75,6 +75,7 @@ Ironclad keeps the actual rules in one place, [`content/`](content/), and genera
   | `lgpd.md`             | Personal data protection (LGPD, GDPR, or equivalent), with extra guidance when minors are among the project's users.                          |
   | `ai-usage-policy.md`  | Team accountability for AI-generated code, and how the assistant should operate.                                                              |
   | `review-checklist.md` | The full code review checklist.                                                                                                               |
+  | `pr-review.md`        | Multi-lens pull request analysis workflow (`pr-review-adversarial.md`, `pr-review-edge-cases.md`, `pr-review-verification-gap.md`).          |
   | `quality-gate.md`     | The project's own build, type-check, test and lint tools to run before a change is accepted, chosen per language or stack.                     |
   | `task-routing.md`     | Table mapping task type to which files to read.                                                                                               |
 
