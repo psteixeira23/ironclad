@@ -4,7 +4,7 @@ Route detailed guidance through `task-routing.md`.
 
 ## AI use
 
-Before schema or dependency changes, architecture decisions, major restructuring, major runtime or framework upgrades, or ambiguous requirements, plan first and wait for explicit approval. Security fixes may proceed; report why. After the same approach fails twice, a test stays failing, or the same error repeats, stop and report. Change only requested scope; flag unrelated cleanup. See `ai-usage-policy.md`.
+AI supports engineering decisions; humans review AI-generated code to the same standards. Before schema or dependency changes, architecture decisions, major restructuring, major runtime or framework upgrades, or ambiguous requirements, plan first and wait for explicit approval. Security fixes may proceed; report why. After the same approach fails twice, a test stays failing, or the same error repeats, stop and report. Change only requested scope; flag unrelated cleanup. See `ai-usage-policy.md`.
 
 ## Language
 
