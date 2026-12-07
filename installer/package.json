@@ -6,7 +6,7 @@
   "main": "install.js",
   "scripts": {
     "install-ironclad": "node install.js",
-    "test": "node test/smoke.test.js && node test/init.test.js && node test/selection.test.js && node test/core-definition.test.js && node test/task-routing.test.js && node test/codex-skill.test.js && node test/voice-block.test.js && node test/global-block.test.js && node test/plugin-sync.test.js"
+    "test": "node test/smoke.test.js && node test/init.test.js && node test/selection.test.js && node test/core-definition.test.js && node test/task-routing.test.js && node test/codex-skill.test.js && node test/voice-block.test.js && node test/global-block.test.js && node test/plugin-sync.test.js && node test/pr-review.test.js"
   },
   "engines": {
     "node": ">=18"

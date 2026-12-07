@@ -15,6 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { spawnSync } = require('child_process');
 
 const IRONCLAD_START = '<!-- IRONCLAD START -->';
 const IRONCLAD_END = '<!-- IRONCLAD END -->';
@@ -168,11 +169,422 @@ function readVersion() {
   return 'unknown';
 }
 
+const ALL_PR_LENSES = [
+  'adversarial',
+  'edge-case-hunter',
+  'verification-gap',
+  'ironclad-checklist',
+  'structure',
+  'prose',
+];
+const VALID_PR_FORMATS = ['json', 'markdown', 'both'];
+const DOC_EXTENSIONS = new Set(['.md', '.mdx', '.txt', '.rst', '.adoc']);
+
+function runCmd(cmd, args, cwd) {
+  return spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
+}
+
+function parseFlagValue(args, idx, flagName) {
+  const arg = args[idx];
+  if (arg === flagName) {
+    const value = args[idx + 1];
+    if (!value || value.startsWith('--')) {
+      return { error: `${flagName} requires an argument.` };
+    }
+    return { value, step: 2 };
+  }
+  const value = arg.slice(flagName.length + 1);
+  if (!value) {
+    return { error: `${flagName} requires an argument.` };
+  }
+  return { value, step: 1 };
+}
+
+function parsePrReviewArgs(args) {
+  const opts = {
+    target: null,
+    base: null,
+    lenses: null,
+    format: 'both',
+    outDir: null,
+    reportPath: null,
+    assemblePath: null,
+    json: false,
+  };
+
+  let i = 0;
+  while (i < args.length) {
+    const arg = args[i];
+    if (arg === '--json') {
+      opts.json = true;
+      i += 1;
+    } else if (arg === '--base' || arg.startsWith('--base=')) {
+      const parsed = parseFlagValue(args, i, '--base');
+      if (parsed.error) return { error: parsed.error };
+      opts.base = parsed.value;
+      i += parsed.step;
+    } else if (arg === '--lenses' || arg.startsWith('--lenses=')) {
+      const parsed = parseFlagValue(args, i, '--lenses');
+      if (parsed.error) return { error: parsed.error };
+      const list = parsed.value.split(',').map((s) => s.trim()).filter(Boolean);
+      const invalid = list.filter((l) => !ALL_PR_LENSES.includes(l));
+      if (list.length === 0 || invalid.length > 0) {
+        return { error: `Invalid lens(es): ${invalid.join(', ') || '(empty)'}. Valid: ${ALL_PR_LENSES.join(', ')}` };
+      }
+      opts.lenses = list;
+      i += parsed.step;
+    } else if (arg === '--format' || arg.startsWith('--format=')) {
+      const parsed = parseFlagValue(args, i, '--format');
+      if (parsed.error) return { error: parsed.error };
+      if (!VALID_PR_FORMATS.includes(parsed.value)) {
+        return { error: `Invalid --format "${parsed.value}". Valid: ${VALID_PR_FORMATS.join(', ')}` };
+      }
+      opts.format = parsed.value;
+      i += parsed.step;
+    } else if (arg === '--out' || arg.startsWith('--out=')) {
+      const parsed = parseFlagValue(args, i, '--out');
+      if (parsed.error) return { error: parsed.error };
+      opts.outDir = path.resolve(parsed.value);
+      i += parsed.step;
+    } else if (arg === '--report' || arg.startsWith('--report=')) {
+      const parsed = parseFlagValue(args, i, '--report');
+      if (parsed.error) return { error: parsed.error };
+      opts.reportPath = path.resolve(parsed.value);
+      i += parsed.step;
+    } else if (arg === '--assemble' || arg.startsWith('--assemble=')) {
+      const parsed = parseFlagValue(args, i, '--assemble');
+      if (parsed.error) return { error: parsed.error };
+      opts.assemblePath = path.resolve(parsed.value);
+      i += parsed.step;
+    } else if (arg.startsWith('-')) {
+      return { error: `Unknown argument: ${arg}` };
+    } else if (opts.target === null) {
+      opts.target = arg;
+      i += 1;
+    } else {
+      return { error: `Unexpected positional argument: ${arg}` };
+    }
+  }
+  return opts;
+}
+
+function classifyChangedFiles(files) {
+  let hasCode = false;
+  let hasDocs = false;
+  for (const file of files) {
+    const ext = path.extname(file).toLowerCase();
+    if (DOC_EXTENSIONS.has(ext)) {
+      hasDocs = true;
+    } else {
+      hasCode = true;
+    }
+  }
+  const classes = [];
+  if (hasCode) classes.push('code');
+  if (hasDocs) classes.push('docs');
+  return classes;
+}
+
+function selectApplicableLenses(contentClasses) {
+  const hasCode = contentClasses.includes('code');
+  const hasDocs = contentClasses.includes('docs');
+  const lenses = ['adversarial'];
+  if (hasCode) {
+    lenses.push('edge-case-hunter', 'verification-gap', 'ironclad-checklist');
+  }
+  if (hasDocs) {
+    lenses.push('structure', 'prose');
+  }
+  return lenses;
+}
+
+function renderAssembledReport(findings, format) {
+  const required = ['lens', 'location', 'trigger_condition', 'guard_snippet', 'potential_consequence'];
+  if (!Array.isArray(findings)) {
+    throw new Error('Findings JSON must be an array.');
+  }
+  for (let idx = 0; idx < findings.length; idx += 1) {
+    const item = findings[idx];
+    if (!item || typeof item !== 'object') {
+      throw new Error(`Finding at index ${idx} must be an object.`);
+    }
+    for (const field of required) {
+      if (typeof item[field] !== 'string' || !item[field].trim()) {
+        throw new Error(`Finding at index ${idx} is missing required string field "${field}".`);
+      }
+    }
+  }
+
+  if (format === 'json') {
+    return '```json\n' + JSON.stringify(findings, null, 2) + '\n```\n';
+  }
+
+  const lines = ['# Pull Request Review Report', ''];
+  if (findings.length === 0) {
+    lines.push('No issues found across the selected lenses.');
+  } else {
+    const byLens = new Map();
+    const byLocation = new Map();
+    for (const f of findings) {
+      if (!byLens.has(f.lens)) byLens.set(f.lens, []);
+      byLens.get(f.lens).push(f);
+      if (!byLocation.has(f.location)) byLocation.set(f.location, new Set());
+      byLocation.get(f.location).add(f.lens);
+    }
+
+    const overlaps = Array.from(byLocation.entries()).filter(([, lenses]) => lenses.size > 1);
+    if (overlaps.length > 0) {
+      lines.push('## Cross-lens overlap', '');
+      for (const [loc, lenses] of overlaps) {
+        lines.push(`- \`${loc}\` flagged by: ${Array.from(lenses).join(', ')}`);
+      }
+      lines.push('');
+    }
+
+    for (const [lens, items] of byLens.entries()) {
+      lines.push(`## Lens: ${lens} (${items.length})`, '');
+      for (const item of items) {
+        lines.push(`- **${item.location}** — ${item.trigger_condition}`);
+        lines.push(`  - Guard: \`${item.guard_snippet}\``);
+        lines.push(`  - Consequence: ${item.potential_consequence}`);
+        if (item.gap_shape) lines.push(`  - Gap shape: ${item.gap_shape}`);
+        if (item.consumer) lines.push(`  - Consumer: ${item.consumer}`);
+        if (item.kind) lines.push(`  - Kind: ${item.kind}${item.confidence ? ` (${item.confidence})` : ''}`);
+      }
+      lines.push('');
+    }
+  }
+
+  if (format === 'both') {
+    lines.push('## Canonical JSON', '', '```json', JSON.stringify(findings, null, 2), '```', '');
+  }
+  return lines.join('\n');
+}
+
+function resolveDefaultBase(cwd, explicitBase) {
+  if (explicitBase) return explicitBase;
+  const originHead = runCmd('git', ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], cwd);
+  if (originHead.status === 0 && originHead.stdout.trim()) {
+    return originHead.stdout.trim();
+  }
+  for (const candidate of ['main', 'master']) {
+    const check = runCmd('git', ['rev-parse', '--verify', '--quiet', candidate], cwd);
+    if (check.status === 0) return candidate;
+  }
+  return null;
+}
+
+function collectGitPrData(opts, cwd) {
+  const isGhPr = opts.target && (/^\d+$/.test(opts.target) || /^https?:\/\/[^/]+\/[^/]+\/[^/]+\/pull\/\d+/.test(opts.target));
+  if (isGhPr) {
+    const viewRes = runCmd('gh', ['pr', 'view', opts.target, '--json', 'number,title,body,baseRefName,headRefName,commits,files'], cwd);
+    if (viewRes.error || viewRes.status !== 0) {
+      return { error: `Failed to fetch PR via gh: ${viewRes.stderr || (viewRes.error && viewRes.error.message) || 'gh CLI unavailable'}` };
+    }
+    const diffRes = runCmd('gh', ['pr', 'diff', opts.target], cwd);
+    if (diffRes.status !== 0) {
+      return { error: `Failed to fetch PR diff via gh: ${diffRes.stderr}` };
+    }
+    const pr = JSON.parse(viewRes.stdout);
+    const commitsText = (pr.commits || []).map((c) => `- ${c.messageHeadline}${c.messageBody ? '\n  ' + c.messageBody.trim() : ''}`).join('\n');
+    const claims = [
+      `# PR #${pr.number}: ${pr.title || ''}`,
+      '',
+      pr.body ? pr.body.trim() : '_No description provided._',
+      '',
+      '## Commits',
+      commitsText || '_None._',
+    ].join('\n');
+    return {
+      source: `pr:${pr.number}`,
+      base: pr.baseRefName || null,
+      head: pr.headRefName || null,
+      diff: diffRes.stdout,
+      changedFiles: (pr.files || []).map((f) => f.path),
+      claims,
+    };
+  }
+
+  const repoCheck = runCmd('git', ['rev-parse', '--show-toplevel'], cwd);
+  if (repoCheck.status !== 0) {
+    return { error: 'Not inside a git repository (and target is not a GitHub PR).' };
+  }
+
+  if (opts.target && opts.target.includes('..')) {
+    const diffRes = runCmd('git', ['diff', opts.target], cwd);
+    if (diffRes.status !== 0) return { error: `git diff failed: ${diffRes.stderr}` };
+    const namesRes = runCmd('git', ['diff', '--name-only', opts.target], cwd);
+    const logRes = runCmd('git', ['log', '--format=%s%n%b', opts.target], cwd);
+    return {
+      source: `range:${opts.target}`,
+      base: opts.target.split('..')[0] || null,
+      head: opts.target.split('..').pop() || null,
+      diff: diffRes.stdout,
+      changedFiles: namesRes.stdout.split('\n').filter(Boolean),
+      claims: `# Commit Messages (${opts.target})\n\n${logRes.stdout.trim() || '_None._'}\n`,
+    };
+  }
+
+  if (!opts.target) {
+    const statusRes = runCmd('git', ['status', '--porcelain'], cwd);
+    const dirtyLines = statusRes.stdout.split('\n').filter(Boolean);
+    if (dirtyLines.length > 0) {
+      const hasHead = runCmd('git', ['rev-parse', '--verify', '--quiet', 'HEAD'], cwd).status === 0;
+      const diffArgs = hasHead ? ['diff', 'HEAD'] : ['diff'];
+      const diffRes = runCmd('git', diffArgs, cwd);
+      let diff = diffRes.stdout || '';
+      const changedFiles = new Set(
+        runCmd('git', [...diffArgs, '--name-only'], cwd).stdout.split('\n').filter(Boolean)
+      );
+      for (const line of dirtyLines) {
+        if (line.startsWith('?? ')) {
+          const relPath = line.slice(3).trim();
+          changedFiles.add(relPath);
+          const untrackedDiff = runCmd('git', ['diff', '--no-index', '/dev/null', relPath], cwd);
+          if (untrackedDiff.stdout) diff += '\n' + untrackedDiff.stdout;
+        }
+      }
+      return {
+        source: 'uncommitted',
+        base: hasHead ? 'HEAD' : null,
+        head: 'working-tree',
+        diff,
+        changedFiles: Array.from(changedFiles),
+        claims: '# Uncommitted Changes\n\n_No PR description or commit messages._\n',
+      };
+    }
+  }
+
+  const headRef = opts.target || 'HEAD';
+  const baseRef = resolveDefaultBase(cwd, opts.base);
+  if (!baseRef) {
+    return { error: 'Could not determine base branch. Pass --base <branch> or a commit range.' };
+  }
+  const mbRes = runCmd('git', ['merge-base', baseRef, headRef], cwd);
+  const range = mbRes.status === 0 && mbRes.stdout.trim()
+    ? `${mbRes.stdout.trim()}..${headRef}`
+    : `${baseRef}..${headRef}`;
+  const diffRes = runCmd('git', ['diff', range], cwd);
+  if (diffRes.status !== 0) return { error: `git diff failed: ${diffRes.stderr}` };
+  const namesRes = runCmd('git', ['diff', '--name-only', range], cwd);
+  const logRes = runCmd('git', ['log', '--format=%s%n%b', range], cwd);
+  return {
+    source: `branch:${headRef}`,
+    base: baseRef,
+    head: headRef,
+    diff: diffRes.stdout,
+    changedFiles: namesRes.stdout.split('\n').filter(Boolean),
+    claims: `# Branch Changes (${baseRef} -> ${headRef})\n\n${logRes.stdout.trim() || '_None._'}\n`,
+  };
+}
+
+function runPrReview(args) {
+  const opts = parsePrReviewArgs(args);
+  if (opts.error) {
+    console.error(`Error: ${opts.error}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  if (opts.assemblePath) {
+    try {
+      const raw = fs.readFileSync(opts.assemblePath, 'utf8');
+      const findings = JSON.parse(raw);
+      const rendered = renderAssembledReport(findings, opts.format);
+      if (opts.reportPath) {
+        fs.mkdirSync(path.dirname(opts.reportPath), { recursive: true });
+        fs.writeFileSync(opts.reportPath, rendered, 'utf8');
+      }
+      process.stdout.write(rendered);
+    } catch (err) {
+      console.error(`Error assembling report: ${err.message}`);
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  const cwd = process.cwd();
+  const data = collectGitPrData(opts, cwd);
+  if (data.error) {
+    if (opts.json) {
+      console.log(JSON.stringify({ error: data.error }, null, 2));
+    } else {
+      console.error(`Error: ${data.error}`);
+    }
+    process.exitCode = 1;
+    return;
+  }
+
+  if (!data.diff || !data.diff.trim()) {
+    const emptyPayload = {
+      status: 'empty',
+      source: data.source,
+      message: 'No diff content found to review.',
+    };
+    if (opts.json) {
+      console.log(JSON.stringify(emptyPayload, null, 2));
+    } else {
+      console.log(emptyPayload.message);
+    }
+    return;
+  }
+
+  const outDir = opts.outDir || fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-pr-review-'));
+  fs.mkdirSync(outDir, { recursive: true });
+
+  const diffPath = path.join(outDir, 'diff.patch');
+  const claimsPath = path.join(outDir, 'claims.md');
+  const filesPath = path.join(outDir, 'changed-files.txt');
+  const manifestPath = path.join(outDir, 'manifest.json');
+
+  fs.writeFileSync(diffPath, data.diff, 'utf8');
+  fs.writeFileSync(claimsPath, data.claims, 'utf8');
+  fs.writeFileSync(filesPath, data.changedFiles.join('\n') + (data.changedFiles.length ? '\n' : ''), 'utf8');
+
+  const contentClasses = classifyChangedFiles(data.changedFiles);
+  const selectedLenses = opts.lenses || selectApplicableLenses(contentClasses);
+
+  const manifest = {
+    status: 'staged',
+    source: data.source,
+    base: data.base,
+    head: data.head,
+    contentClasses,
+    changedFiles: data.changedFiles,
+    lenses: selectedLenses,
+    outputFormat: opts.format,
+    reportPath: opts.reportPath,
+    diffPath,
+    claimsPath,
+    filesPath,
+  };
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+
+  if (opts.json) {
+    console.log(JSON.stringify(manifest, null, 2));
+    return;
+  }
+
+  console.log(`Staged PR review (${data.source}): ${data.changedFiles.length} changed file(s) [${contentClasses.join(', ')}]`);
+  console.log(`- Diff:    ${diffPath}`);
+  console.log(`- Claims:  ${claimsPath} (isolated for edge-case-hunter Step 4)`);
+  console.log(`- Lenses:  ${selectedLenses.join(', ')}`);
+  console.log(`- Format:  ${opts.format}`);
+  if (opts.reportPath) {
+    console.log(`- Report:  ${opts.reportPath}`);
+  }
+}
+
 function main() {
   const args = process.argv.slice(2);
 
   if (args[0] === 'init') {
     runInit(args.slice(1));
+    return;
+  }
+
+  if (args[0] === 'pr-review') {
+    runPrReview(args.slice(1));
     return;
   }
 
