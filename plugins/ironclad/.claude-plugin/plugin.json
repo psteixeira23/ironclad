@@ -1,7 +1,7 @@
 {
   "name": "sirclad",
   "displayName": "Sir Clad Engineering Standards",
-  "version": "3.0.3",
+  "version": "3.1.0",
   "description": "Engineering guidance the agent consults by task: a baseline of AI-use, language, security, and data-protection rules, plus task-routed rules for architecture, backend, frontend, database, concurrency, testing, and more.",
   "license": "PolyForm-Noncommercial-1.0.0",
   "icon": "./.claude-plugin/icon.png",
