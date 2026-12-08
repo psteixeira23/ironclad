@@ -1,7 +1,7 @@
 {
   "name": "ironclad-installer",
   "version": "1.0.0",
-  "description": "Cross-platform installer for Ironclad engineering standards, for Claude Code, GitHub Copilot, and OpenAI Codex.",
+  "description": "Cross-platform installer for Ironclad engineering standards, for Claude Code, GitHub Copilot CLI, and OpenAI Codex.",
   "private": true,
   "main": "install.js",
   "scripts": {

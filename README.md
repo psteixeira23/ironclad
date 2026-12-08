@@ -87,7 +87,7 @@ Ironclad keeps the actual rules in one place in this repository, [`content/`](co
 | Harness        | Status                                                                                                                                            |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Claude Code    | Personal skill (`/ironclad`)                                                                                                                  |
-| GitHub Copilot | Always-on instructions; on-demand `/ironclad` invocation is limited to repository scope, see `adapters/copilot/README.md`                     |
+| GitHub Copilot CLI | Always-on personal instructions; see `adapters/copilot/README.md` |
 | OpenAI Codex   | Concise global `AGENTS.md` and on-demand native skill; loaded instruction files have a size cap, see `adapters/codex/README.md`                 |
 
 ## Getting started

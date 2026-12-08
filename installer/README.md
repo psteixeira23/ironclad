@@ -12,7 +12,7 @@ node install.js
 ```
 
 You will be prompted to choose which harness(es) to install for: Claude
-Code, GitHub Copilot, OpenAI Codex, or all three.
+Code, GitHub Copilot CLI, OpenAI Codex, or all three.
 
 ## What it does
 
@@ -24,12 +24,13 @@ Code, GitHub Copilot, OpenAI Codex, or all three.
 3. **Claude Code**: creates `~/.claude/skills/ironclad/`, writes
    `SKILL.md` from the adapter template, and copies every `content/*.md`
    file into that same folder.
-4. **GitHub Copilot**: locates the user-level Copilot instructions file
-   for the current OS and writes or updates it, wrapping Ironclad's
+4. **GitHub Copilot CLI**: writes or updates
+   `~/.copilot/copilot-instructions.md`, wrapping Ironclad's
    contribution in `<!-- IRONCLAD START -->` / `<!-- IRONCLAD END -->`
    markers so re-running the installer replaces only that block and
-   leaves the rest of the file untouched. See `adapters/copilot/README.md`
-   for the current known limitation on this file's path.
+   leaves the rest of the file untouched. This adapter targets Copilot
+   CLI; see `adapters/copilot/README.md` for its scope and
+   remote-environment limitation.
 5. **OpenAI Codex**: installs a native skill at
    `~/.agents/skills/ironclad/`, copies the canonical guidance beside its
    `SKILL.md`, and merges a concise floor and selective trigger into
@@ -75,7 +76,7 @@ successfully." line.
 - If you only want to refresh the canonical content copy without
   touching any harness's install, run the installer and answer with no
   valid harness number. The canonical content and `ironclad` CLI command
-  are refreshed, but no Claude Code, Copilot, or Codex adapter is installed.
+  are refreshed, but no Claude Code, Copilot CLI, or Codex adapter is installed.
   On macOS/Linux, the installer may then ask whether to add `~/.local/bin`
   to PATH; answer `N` (the default) to leave shell configuration untouched.
 

@@ -34,11 +34,11 @@ assert.strictEqual(installedRouting, template, 'Codex skill routing differs from
 assert.match(installedRouting, /profile\/display name.*personal data/s, 'routing must classify user-linked profile names as personal data');
 assert.match(installedRouting, /Plan-first confirmation: schema change, new dependency, architecture decision, significant restructuring, major upgrade, or hard-to-reverse\/ambiguous work/);
 assert.doesNotMatch(installedRouting, /Planning a non-trivial or high-impact change/);
-assert.match(installedRouting, /standalone algorithm, authorization helper, or library does not become backend work/);
-assert.match(installedRouting, /Load it only when the change crosses an actual service\/API boundary/);
-assert.match(installedRouting, /a language name, generic implementation detail, or plausible future concern is not evidence/);
-assert.match(installedRouting, /standalone concurrent algorithm selects `concurrency\.md` and `testing\.md`; it does not select `backend\.md` or `architecture\.md`/);
-assert.match(installedRouting, /`database\.md` only if the changed behavior persists or coordinates through stored state/);
+assert.match(installedRouting, /`backend\.md` applies to service\/API behavior or boundaries, not standalone helpers or libraries/);
+assert.match(installedRouting, /`backend\.md` applies to service\/API behavior or boundaries/);
+assert.match(installedRouting, /Route by changed behavior, not incidental keywords or implementation language/);
+assert.match(installedRouting, /standalone concurrent algorithm uses `concurrency\.md` and `testing\.md`; add `database\.md` only when stored state coordinates it/);
+assert.match(installedRouting, /add `database\.md` only when stored state coordinates it/);
 assert.match(installedFrontend, /Keep every action keyboard-operable/);
 assert.match(installedFrontend, /check that controls remain usable without horizontal page overflow/);
 assert.match(installedFrontend, /Check accessible roles, names, and/);
@@ -61,18 +61,11 @@ assert.match(skill, /Probe\s+installed versions or environment only when metadat
 assert.ok(codex.includes('$ironclad'), 'global Codex instructions do not point to the on-demand skill');
 assert.ok(codex.length < 6000, `global Codex instructions should stay concise, got ${codex.length} bytes`);
 const contentDir = path.join(home, '.ironclad', 'content');
-let copilotPath;
-if (process.platform === 'darwin') {
-  copilotPath = path.join(home, 'Library', 'Application Support', 'Code', 'User', 'prompts', 'copilot-instructions.md');
-} else if (process.platform === 'win32') {
-  copilotPath = path.join(env.APPDATA, 'Code', 'User', 'prompts', 'copilot-instructions.md');
-} else {
-  copilotPath = path.join(home, '.config', 'Code', 'User', 'prompts', 'copilot-instructions.md');
-}
+const copilotPath = path.join(home, '.copilot', 'copilot-instructions.md');
 const copilot = fs.readFileSync(copilotPath, 'utf8');
 assert.ok(
-  copilot.includes(`Canonical content directory: \`${contentDir}\`. For anything beyond a routine isolated edit, read \`${contentDir}/task-routing.md\` and the files it selects.`),
-  'Copilot must point to task-routing.md instead of inlining the route table'
+  copilot.includes(`Canonical content directory: \`${contentDir}\`. For anything beyond a routine isolated edit, read \`${contentDir}/task-routing.md\` and the files it selects. Independently check risk overlays for trust boundaries, personal or regulated data (including user-linked identifiers), persistent state, and production impact; load every applicable overlay.`),
+  'Copilot must consult task-routing and independently check applicable risk overlays'
 );
 assert.ok(
   !copilot.includes('Use this canonical route table'),
@@ -81,9 +74,9 @@ assert.ok(
 for (const route of ['Architecture, paradigm, module boundary, or ownership decision', 'Native mobile application', 'Data pipelines, analytics, notebooks, or ML', 'Shell, CLI, CI/CD, infrastructure, deployment, or release']) {
   assert.ok(expected.includes(route), `canonical route missing: ${route}`);
 }
-for (const marker of ['package.json', 'pyproject.toml', 'pom.xml', '.csproj', 'go.mod', 'Cargo.toml', 'Gemfile', 'Makefile', 'pubspec.yaml', 'migration directories', 'CI files']) {
-  assert.ok(installedRouting.includes(marker), `language ecosystem coverage missing: ${marker}`);
-}
+assert.match(installedRouting, /repository-declared toolchains and commands/);
+assert.match(installedRouting, /always-on floor is a baseline, not a replacement for detailed guidance/);
+assert.doesNotMatch(installedRouting, /`package\.json`|`pyproject\.toml`|`pom\.xml`|`go\.mod`|`Cargo\.toml`/);
 for (const marker of ['FFI', '`unsafe` blocks', 'ABI boundaries', 'platform SDK']) {
   assert.ok(installedRouting.includes(marker), `non-exhaustive toolchain or native-boundary guidance missing: ${marker}`);
 }

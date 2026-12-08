@@ -1,15 +1,12 @@
 # Task routing
 
-Level: an explicit request for `core`, `full`, or `max`, else the first non-comment line of `.ironclad` at the project root, else `core`; see `intensity.md`.
+Level: explicit `core`, `full`, or `max`; else the first non-comment line of root `.ironclad`; else `core`. See `intensity.md`.
 
-Inspect the repository's manifests, source, tests, and CI to identify its languages, frameworks, paradigms, and existing tools. Use manifests and tool configuration for version requirements; query installed versions or environment only when metadata is missing, conflicting, or execution fails. Never dump unrelated environment state. Route by behavior being changed, not by a keyword that only appears in the request or the language used. `backend.md` is for service/API behavior and service boundaries; a standalone algorithm, authorization helper, or library does not become backend work because it uses a server-side language. Load it only when the change crosses an actual service/API boundary. Keep established project conventions unless the task requires changing them.
+Inspect manifests, source, tests, and CI to infer the stack and native commands. Probe installed versions only when metadata is absent, conflicts, or a command fails. Route by changed behavior, not incidental keywords or implementation language. Preserve project conventions. Apply routes across languages using repository-declared toolchains and commands. For native code, FFI, `unsafe` blocks, ABI boundaries, or platform SDK interop, apply security, architecture, and testing routes when the changed behavior warrants them; language alone does not imply those risks. `backend.md` applies to service/API behavior or boundaries, not standalone helpers or libraries.
 
 ## Select guidance
 
-Related and cross-references are navigation. Do not load a file only because another one mentions it; load it when the changed behavior needs it.
-
-Choose the most specific primary for each distinct behavior the task changes. Add a route only when the requested change or inspected code directly touches that behavior; a language name, generic implementation detail, or plausible future concern is not evidence. `core` reads those primary files, `testing.md` for non-trivial code changes, and each directly applicable risk overlay below. This can be more than one file when a task genuinely crosses domains. Do not load unrelated supporting files. `full` also reads supporting files only for directly matching rows; do not treat every row as matching. `max` follows `full` and applies `review-checklist.md` to the changed surface.
-
+Load the most specific primary for each changed behavior. Related references are navigation, not automatic loads. In `core`, read selected primaries, `testing.md` for non-trivial code, and each directly applicable risk overlay below. In `full`, add only matching supporting guidance. In `max`, also apply `review-checklist.md` to the changed surface. The always-on floor is a baseline, not a replacement for detailed guidance when a matching risk is in scope.
 <!-- IRONCLAD:ROUTING-TABLE START -->
 | Task or behavior | Core primary | Full or conditional guidance |
 |---|---|---|
@@ -35,25 +32,16 @@ Choose the most specific primary for each distinct behavior the task changes. Ad
 | Commit message | `commits.md` | — |
 <!-- IRONCLAD:ROUTING-TABLE END -->
 
-## Language and ecosystem coverage
+## Core risk overlays
 
-Apply the behavior routes above across languages; do not lower security or quality expectations because the syntax changes. Identify the active ecosystem from its manifests (`package.json`, `pyproject.toml`, `pom.xml`, `.csproj`, `go.mod`, `Cargo.toml`, `Gemfile`, `Makefile`, `pubspec.yaml`, migration directories, CI files) and use its own toolchain and commands. Route each changed behavior across ecosystems and validate the integration boundary. For native code, FFI, `unsafe` blocks, ABI boundaries, or platform SDK interop, apply the relevant security, architecture, and testing routes; never infer those risks from a language name alone.
+Load matching guidance when the change directly involves:
 
-## Risk overlays for `core`
+- Trust boundary, authorization, secrets, or untrusted input: `security.md`.
+- Personal or regulated data: `lgpd.md`.
+- Persistent data, schema, or migration: `database.md`.
+- Concurrent writes, retries, or duplicate execution: `concurrency.md`; add `resilience.md` for external calls.
+- Deployment, infrastructure state, or production: `operations.md`.
 
-Load the matching detailed guidance whenever the changed behavior directly involves:
+Names, profile/display names, contact details, and user-linked identifiers are personal data even when the task is framed as formatting or normalization. Load `lgpd.md`, plus `security.md` if access, exposure, or untrusted input changes. A standalone concurrent algorithm uses `concurrency.md` and `testing.md`; add `database.md` only when stored state coordinates it.
 
-- a trust boundary, authorization, secrets, or untrusted input: `security.md`;
-- personal or regulated data: `lgpd.md`;
-- persistent data, schema, or a migration: `database.md`;
-- concurrent writes, retries, or duplicate execution: `concurrency.md` and `resilience.md` when external calls are involved;
-- deployment, infrastructure state, or production changes: `operations.md`.
-
-Treat a name, profile/display name, contact detail, or user-linked identifier
-as personal data when it identifies or relates to a person, even if the task
-is framed as formatting, normalization, or display. Load `lgpd.md`; also load
-`security.md` when the change affects access, exposure, or untrusted input.
-
-For example, changing a standalone concurrent algorithm selects `concurrency.md` and `testing.md`; it does not select `backend.md` or `architecture.md` unless the change also alters a service boundary or module ownership. A concurrency task selects `database.md` only if the changed behavior persists or coordinates through stored state.
-
-The always-on floor is a concise baseline, not a replacement for these detailed files when their risks are in scope. If no route fits, use the closest primary, inspect the project's native tooling, and state any material gap rather than inventing a framework-specific rule.
+If no route fits, choose the closest primary, inspect native tooling, and state material gaps; do not invent framework rules.

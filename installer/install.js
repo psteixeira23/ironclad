@@ -265,27 +265,9 @@ function appendPathToRc(binDir) {
   summary.push(`PATH: added to ${rcPath}`);
 }
 
-/**
- * GitHub Copilot's user-level custom instructions file path has changed
- * before and may change again. Verify against current GitHub documentation
- * before relying on this in a new environment. As of this writing, VS
- * Code's Copilot Chat reads personal instructions from a `prompts`
- * folder inside the VS Code user data directory.
- */
+/** Resolve GitHub Copilot CLI's documented personal instructions path. */
 function getCopilotInstructionsPath() {
-  const platform = process.platform;
-  let vscodeUserDir;
-
-  if (platform === 'darwin') {
-    vscodeUserDir = path.join(os.homedir(), 'Library', 'Application Support', 'Code', 'User');
-  } else if (platform === 'win32') {
-    const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
-    vscodeUserDir = path.join(appData, 'Code', 'User');
-  } else {
-    vscodeUserDir = path.join(os.homedir(), '.config', 'Code', 'User');
-  }
-
-  return path.join(vscodeUserDir, 'prompts', 'copilot-instructions.md');
+  return path.join(os.homedir(), '.copilot', 'copilot-instructions.md');
 }
 
 const FLOOR_FILE_REFS = [
@@ -349,12 +331,8 @@ function installCopilot() {
   const targetPath = getCopilotInstructionsPath();
   upsertDemarcatedBlock(targetPath, rendered);
 
-  log(`GitHub Copilot instructions written to ${targetPath}`);
-  log('Note: writing this file is confirmed; whether Copilot actually loads it');
-  log('from this path has not been verified against GitHub\'s documentation.');
-  log('If this path looks wrong, check current GitHub documentation and see');
-  log('adapters/copilot/README.md.');
-  summary.push(`GitHub Copilot: instructions written at ${targetPath} (loading not verified)`);
+  log(`GitHub Copilot CLI instructions written to ${targetPath}`);
+  summary.push(`GitHub Copilot CLI: instructions written at ${targetPath}`);
 }
 
 function installCodex(skillState) {
@@ -511,7 +489,7 @@ function promptHarnesses(prompter) {
     '',
     'Which harness(es) would you like to install Ironclad for?',
     '  1) Claude Code',
-    '  2) GitHub Copilot',
+    '  2) GitHub Copilot CLI',
     '  3) OpenAI Codex',
     '  4) All',
     'Enter one or more numbers separated by commas (e.g. "1,3"), "4" for all, or press Enter for all: ',

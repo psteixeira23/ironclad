@@ -46,14 +46,27 @@ function assertDirsEqual(expectedDir, actualDir, label) {
   }
 }
 
-// Fails deliberately when the committed copy drifts: tamper with it and
-// confirm this test fails, before trusting that it passes for the right
-// reason. See temp/diretorio/decisoes.md for that run's output.
+function assertQuotedDescription(skillFile, label) {
+  const frontmatter = skillFile.split('---', 3)[1] || '';
+  assert.match(frontmatter, /^description: "(?:[^"\\]|\\.)*"\s*$/m, `${label}: description must be a valid quoted YAML scalar`);
+}
 
 const freshDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-plugin-sync-'));
 try {
   const skillDir = path.join(freshDir, 'skills', 'ironclad');
   writeClaudeSkillFiles(skillDir);
+  assertQuotedDescription(
+    fs.readFileSync(path.join(REPO_ROOT, 'adapters', 'codex', 'SKILL.md.template'), 'utf8'),
+    'Codex skill template'
+  );
+  assertQuotedDescription(
+    fs.readFileSync(path.join(REPO_ROOT, 'adapters', 'claude', 'SKILL.md.template'), 'utf8'),
+    'Claude skill template'
+  );
+  assertQuotedDescription(
+    fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8'),
+    'Generated Claude plugin skill'
+  );
 
   const committedSkillDir = path.join(REPO_ROOT, 'plugins', 'ironclad', 'skills', 'ironclad');
   assertDirsEqual(skillDir, committedSkillDir, 'plugins/ironclad/skills/ironclad');

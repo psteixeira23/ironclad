@@ -19,10 +19,10 @@ described in `architecture.md`.
 - Validate the domain of a value, not only its type and presence. A
   numeric field standing for an amount, a quantity, or a duration has a
   valid sign and a valid range, and a schema that only says "decimal"
-  will accept a negative where the operation never meant to allow one.
-  State the bound explicitly at the boundary (greater than zero, within
-  a maximum) and back it with a `CHECK` constraint where the value is
-  stored, see `database.md`.
+  will accept values the operation never meant to allow. State the bound
+  explicitly at the boundary and back it with a `CHECK` constraint where
+  the value is stored, see `database.md`. If the value must be strictly
+  positive, reject zero and negatives (`> 0`, not `>= 0`).
 
 ## Authorization
 

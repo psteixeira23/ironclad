@@ -1,6 +1,6 @@
 ---
 name: ironclad
-description: Use for non-trivial, cross-cutting, risk-sensitive engineering: security, personal data, concurrency, persistence, migrations, operations, infrastructure, mobile, and data/ML. Skip routine isolated edits.
+description: "Use for non-trivial, cross-cutting, risk-sensitive engineering: security, personal data, concurrency, persistence, migrations, operations, infrastructure, mobile, and data/ML. Skip routine isolated edits."
 ---
 
 # Ironclad
