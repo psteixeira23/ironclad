@@ -1,16 +1,20 @@
 # Before reporting a task as done
 
-All of these must be true before the work is reported as complete:
+Answer each question with a concrete fact: which command you ran, what it
+printed, and after which edit. A generic answer like "nothing skipped" or
+"nothing stubbed" with no command behind it does not count.
 
-- The tests and checks claimed to pass were actually run, in this
-  session, and their real output was read. "This should pass" is not a
-  result.
-- Nothing is left stubbed, mocked out, commented out, or marked TODO in
-  the path the task was about.
-- Every symbol introduced or referenced was confirmed to exist.
-- The change does only what the task asked, per the scope discipline
-  rule in `ai-usage-policy.md`.
+- Which test or check command did you run in this session, and what was
+  its real output? "This should pass" is not an answer.
+- What, if anything, is still stubbed, mocked out, commented out, or
+  marked TODO in the path the task was about?
+- For every symbol you introduced or referenced, how did you confirm it
+  exists?
+- What did this touch that could not run here (service, credential,
+  dependency, network, OS, permission), and what is the risk?
+- Does the change do only what the task asked, per the scope discipline
+  rule in `ai-usage-policy.md`?
 
-If any of them is not true, say which one, in the first line of the
-report, instead of declaring completion with the caveat buried at the
-end.
+If any answer shows something was not done or not run, say which, in the
+first line of the report, instead of declaring completion with the
+caveat buried at the end.

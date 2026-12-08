@@ -23,6 +23,7 @@ for (const rel of FILES) {
 }
 
 const routing = fs.readFileSync(path.join(ROOT, 'content', 'task-routing.md'), 'utf8');
+const backend = fs.readFileSync(path.join(ROOT, 'content', 'backend.md'), 'utf8');
 const routeRows = routing.split('\n').filter((line) => line.startsWith('|'));
 assert.ok(routeRows.some((line) => /API, backend, or service behavior/.test(line)
   && /`backend\.md`/.test(line) && /`testing\.md`/.test(line)),
@@ -33,8 +34,9 @@ assert.ok(routeRows.some((line) => /Persistence, SQL, schema, or migration/.test
 assert.ok(routeRows.some((line) => /Authentication, authorization, or untrusted input/.test(line)
   && /`security\.md`/.test(line)),
 'trust-boundary route must select the security overlay');
-assert.match(routing, /Choose the most specific primary for each distinct behavior/);
+assert.match(routing, /Load the most specific primary for each changed behavior/);
 assert.match(routing, /each directly applicable risk overlay/);
+assert.match(backend, /strictly\s+positive, reject zero and negatives/);
 
 const aiPolicy = fs.readFileSync(path.join(ROOT, 'content', 'ai-usage-policy.md'), 'utf8');
 for (const rule of [

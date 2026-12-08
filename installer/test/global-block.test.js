@@ -141,7 +141,7 @@ function installedGlobalBlockMatchesFloorSource() {
 const FLOOR_FINGERPRINTS = [
   'Never commit a secret or hardcode a credential',
   'When the project handles personal data',
-  'For engineering work, close with one or two lines',
+  'or could not run (service, credential, dependency, test)',
 ];
 
 function installedAdapterCopiesCarryFloorFingerprints() {
@@ -153,9 +153,7 @@ function installedAdapterCopiesCarryFloorFingerprints() {
     assert.ok(codexAgents.includes(fingerprint), `Codex AGENTS.md missing floor.md text: "${fingerprint}"`);
   }
 
-  const copilotPath = path.join(
-    home, 'Library', 'Application Support', 'Code', 'User', 'prompts', 'copilot-instructions.md'
-  );
+  const copilotPath = path.join(home, '.copilot', 'copilot-instructions.md');
   if (fs.existsSync(copilotPath)) {
     const copilotInstructions = fs.readFileSync(copilotPath, 'utf8');
     for (const fingerprint of FLOOR_FINGERPRINTS) {
@@ -166,7 +164,7 @@ function installedAdapterCopiesCarryFloorFingerprints() {
     }
   }
   fs.rmSync(home, { recursive: true, force: true });
-  console.log('global-block: Codex (and Copilot, where the OS path resolves) carry floor.md text');
+  console.log('global-block: Codex and Copilot CLI carry floor.md text');
 }
 
 function invalidInputDoesNotCrash() {

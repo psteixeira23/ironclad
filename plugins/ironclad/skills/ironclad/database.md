@@ -33,13 +33,13 @@ joined query would do is a defect, not an acceptable trade-off for
 readability.
 
 ```python
-# N+1: one query per booking to fetch its client
-for booking in bookings:
-    client = session.query(Client).get(booking.client_id)
+# N+1: one query per order to fetch its customer
+for order in orders:
+    customer = session.query(Customer).get(order.customer_id)
 
 # Fixed: single batched query
-client_ids = [b.client_id for b in bookings]
-clients = session.query(Client).filter(Client.id.in_(client_ids)).all()
+customer_ids = [o.customer_id for o in orders]
+customers = session.query(Customer).filter(Customer.id.in_(customer_ids)).all()
 ```
 
 ## Preventing duplicate records under concurrency

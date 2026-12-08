@@ -86,22 +86,8 @@ function run() {
     );
   }
 
-  // 6. Copilot instructions with the marker, at the platform-specific path
-  let copilotPath;
-  if (process.platform === 'darwin') {
-    copilotPath = path.join(
-      home, 'Library', 'Application Support', 'Code', 'User', 'prompts',
-      'copilot-instructions.md'
-    );
-  } else if (isWin) {
-    copilotPath = path.join(
-      env.APPDATA, 'Code', 'User', 'prompts', 'copilot-instructions.md'
-    );
-  } else {
-    copilotPath = path.join(
-      home, '.config', 'Code', 'User', 'prompts', 'copilot-instructions.md'
-    );
-  }
+  // 6. Copilot CLI instructions with the marker, at the documented path
+  const copilotPath = path.join(home, '.copilot', 'copilot-instructions.md');
   assert.ok(fs.existsSync(copilotPath), `Copilot instructions missing at ${copilotPath}`);
   assert.ok(
     fs.readFileSync(copilotPath, 'utf8').includes(MARKER),

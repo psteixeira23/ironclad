@@ -19,16 +19,16 @@ described in `architecture.md`.
 - Validate the domain of a value, not only its type and presence. A
   numeric field standing for an amount, a quantity, or a duration has a
   valid sign and a valid range, and a schema that only says "decimal"
-  will accept a negative where the operation never meant to allow one.
-  State the bound explicitly at the boundary (greater than zero, within
-  a maximum) and back it with a `CHECK` constraint where the value is
-  stored, see `database.md`.
+  will accept values the operation never meant to allow. State the bound
+  explicitly at the boundary and back it with a `CHECK` constraint where
+  the value is stored, see `database.md`. If the value must be strictly
+  positive, reject zero and negatives (`> 0`, not `>= 0`).
 
 ## Authorization
 
 - Every endpoint that reads or mutates a specific user's data must verify
   the authenticated user owns that resource before acting. Do not rely on
-  the resource ID being "hard to guess" (no IDOR — Insecure Direct Object
+  the resource ID being "hard to guess" (no IDOR: Insecure Direct Object
   Reference). Ownership checks happen server-side on every request, not
   only when a UI element happens to hide an action.
 
@@ -104,7 +104,7 @@ described in `architecture.md`.
 ## Outbound requests
 
 - Any outbound HTTP call built from user-supplied input must validate the
-  destination before making the request (no SSRF — Server-Side Request
+  destination before making the request (no SSRF: Server-Side Request
   Forgery). Do not resolve and fetch an arbitrary user-supplied URL
   without checking it against an allow-list or otherwise constraining
   what it can reach, including internal/private network ranges.

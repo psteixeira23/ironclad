@@ -5,7 +5,7 @@
 - AI supports engineering decisions; it does not replace the developer's
   responsibility for code they accept, change, merge, or deploy. AI-generated
   code receives the same review, tests, and standards as other code.
-- Never put real student, guardian, or other personal data into a chat. Use
+- Never put real personal data of any person into a chat. Use
   synthetic or anonymized data; see `lgpd.md`.
 
 ## Confirmation protocol

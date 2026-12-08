@@ -12,7 +12,7 @@ Ironclad uses three levels to limit how much supporting guidance loads. Every le
 
 Precedence, highest first:
 
-1. An explicit `/ironclad core`, `/ironclad full`, or `/ironclad max` given this session.
+1. An explicit request for `core`, `full`, or `max` given this session.
 2. An `.ironclad` file at the project root, whose first non-empty, non-comment line names a level.
 3. `core` when neither is present or the value is unrecognized.
 

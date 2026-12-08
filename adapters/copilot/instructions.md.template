@@ -1,4 +1,4 @@
-This file is Ironclad's contribution to the GitHub Copilot user-level
+This file is Ironclad's contribution to the GitHub Copilot CLI personal
 instructions file. It loads at a global scope with no fixed project
 structure underneath it, so it does not rely on any `@`-style relative
 import. It inlines the core, cross-cutting rules and points to the
@@ -16,8 +16,6 @@ Read `.ironclad` at the project root; default to `core`. `core` reads the primar
 
 ### Task routing
 
-Canonical content directory: `{{CONTENT_DIR}}`. Resolve route filenames below relative to it. Use this canonical route table. Load its primary files and directly applicable risk overlays for the behavior being changed; do not load unrelated routes.
-
-{{TASK_ROUTING}}
+Canonical content directory: `{{CONTENT_DIR}}`. For anything beyond a routine isolated edit, read `{{CONTENT_DIR}}/task-routing.md` and the files it selects. Independently check risk overlays for trust boundaries, personal or regulated data (including user-linked identifiers), persistent state, and production impact; load every applicable overlay.
 
 <!-- IRONCLAD END -->
