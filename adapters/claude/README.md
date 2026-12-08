@@ -15,6 +15,8 @@ relative markdown links from within the skill's own directory.
   content file and applies it to the current task.
 - `/ironclad review` reads `review-checklist.md` and applies it to the
   current diff or recently changed files.
+- `/ironclad pr-review` reads `pr-review.md` and runs the multi-lens
+  pull request review workflow.
 
 `ai-usage-policy.md` and `language.md` are applied on every invocation
 regardless of topic, since they are cross-cutting.
