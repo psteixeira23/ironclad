@@ -28,7 +28,7 @@ try {
   const dryRun = run(dryHome, ['--harness', 'claude,codex', '--dry-run']);
   assert.strictEqual(dryRun.status, 0, dryRun.stderr);
   assert.match(dryRun.stdout, /Dry run\. No files were changed/);
-  assert.match(dryRun.stdout, /\.claude\/skills\/ironclad\/SKILL\.md/);
+  assert.match(dryRun.stdout.replaceAll('\\', '/'), /\.claude\/skills\/ironclad\/SKILL\.md/);
   assert.ok(!fs.existsSync(path.join(dryHome, '.ironclad')));
 
   const missingHarness = run(path.join(tmpDir, 'invalid'), ['--yes']);
