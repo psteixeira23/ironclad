@@ -12,12 +12,14 @@ history does not establish a reliable release date.
 - Also add risk-based guidance, harness-specific sandbox notes, `ironclad check`,
   safer project initialization, installer options, Semgrep rules, and LF text
   normalization across the repository.
-- Blind M14 v2: Codex 5.33 to 0.83 and Copilot 6.67 to 2.83 critical bugs; the
-  predeclared reduction of at least 2 was met in both harnesses. Limits: n=3, one
-  prompt, baselines varied between rounds, time overhead +131% and +112%, and a
-  synthetic fixture without a real PSP.
-- These results do not establish production effectiveness, regulatory compliance,
-  or real-PSP behavior.
+- Blind M14 v2 (evaluated hash `dba345c`): under the preregistered criterion of a
+  reduction of at least 2 critical bugs per harness, Codex moved from 5.33 to 0.83
+  and Copilot from 6.67 to 2.83. Time cost increased about +131% and +112%,
+  respectively. The evaluation used n=3 per arm and one prompt; baselines varied
+  between rounds, 4 of 120 cells diverged, an anonymization leak was redacted,
+  approval was simulated, and the fixture was synthetic with no real PSP. The
+  result does not establish production effectiveness. See the
+  [full M14 v2 design, result, and limitations](evaluations/finance-v4/README.md).
 
 ## 3.0.0
 

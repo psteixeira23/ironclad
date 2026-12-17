@@ -1,6 +1,9 @@
 # Financial prevention evaluation
 
-This harness describes how to repeat the financial prevention experiment without relying on the original author. It is an evaluation protocol, not evidence that a run has happened. Do not make an external effectiveness claim until an independent run is scored and its result, model/version, date, time, and limitations are recorded.
+This page records the completed blind M14 v2 evaluation. Its summary is also
+published in the [3.2.0 changelog](../../CHANGELOG.md).
+
+This harness describes how to repeat the financial prevention experiment without relying on the original author and records the public aggregate result of M14 v2. It does not establish production effectiveness. Do not make broader effectiveness claims without independent replication and review.
 
 ## Preregistered design
 
@@ -26,11 +29,23 @@ This harness describes how to repeat the financial prevention experiment without
 
 The scorer accepts only a compact, source-free record. Keep full code, prompts, model transcripts, and annotations in the access-controlled evaluation workspace. Publish only aggregate metrics and the protocol. Replace any model or harness identifier that could identify a person; do not publish credentials or private workspaces.
 
-## Current status
+## M14 v2 result
 
-The protocol and scorer are reproducible artifacts. The M14 changes to
-guidance and the in-memory contract have not been evaluated in a new blind
-comparative run. A green fixture suite or CI is not an effectiveness result.
-Do not claim effectiveness until the same design, reviewer setup, scoring
-rubric, and preregistered threshold are used in a completed, reviewed
-`results.json` and dated report.
+- Evaluated Ironclad hash: `dba345c`.
+- Design: blind comparative evaluation using the preregistered protocol above,
+  with three runs per arm and one financial feature prompt.
+- Preregistered pass criterion: at least 2 fewer critical bugs per harness.
+- Codex pure baseline: 5.33 to Ironclad 0.83 critical bugs (reduction 4.50).
+- Copilot pure baseline: 6.67 to Ironclad 2.83 critical bugs (reduction 3.84).
+- Time cost: about +131% for Codex and +112% for Copilot.
+
+### Limitations
+
+- n=3 per arm; one prompt, so results do not establish general effectiveness.
+- Baseline scores varied between rounds.
+- 4 of 120 scored cells diverged.
+- An anonymization leak was redacted.
+- Approval was simulated.
+- The fixture was synthetic and did not use a real PSP.
+- This evaluation makes no claim about production effectiveness, regulatory
+  compliance, or real-PSP behavior.

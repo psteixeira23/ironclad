@@ -20,6 +20,8 @@ const prReview = readText(path.join(ROOT, 'content', 'pr-review.md'));
 const architecture = readText(path.join(ROOT, 'content', 'architecture.md'));
 const qualityGate = readText(path.join(ROOT, 'content', 'quality-gate.md'));
 const observability = readText(path.join(ROOT, 'content', 'observability.md'));
+const changelog = readText(path.join(ROOT, 'CHANGELOG.md'));
+const evaluation = readText(path.join(ROOT, 'evaluations', 'finance-v4', 'README.md'));
 
 const financeWords = finance.match(/\b[\w'-]+\b/g)?.length || 0;
 const telemetryWords = telemetry.match(/\b[\w'-]+\b/g)?.length || 0;
@@ -69,6 +71,33 @@ for (let i = 1; i <= 12; i += 1) {
 }
 assert.match(paymentRailsCatalog, /source|fonte/i);
 assert.match(paymentRailsCatalog, /verify|confirm/i, 'uncertain requirements must be marked for verification');
+const paymentRows = railsDetail.split('\n').filter((line) => /^\| (?:P\d|C\d)/.test(line));
+assert.equal(paymentRows.length, 19, 'all grouped Pix/card rule rows must carry source metadata');
+for (const row of paymentRows) {
+  assert.match(row, /\b(?:B\d|S\d|D\d)\b/i,
+    `each grouped financial rule must name a primary source: ${row}`);
+  assert.match(row, /\bUnconfirmed\b/i,
+    `each grouped financial rule must name a primary source and its unresolved detail: ${row}`);
+}
+for (const sourceId of ['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'B9', 'B10', 'B11', 'B12', 'S1', 'S2', 'D1']) {
+  assert.match(railsDetail, new RegExp(`\\*\\*${sourceId}[^\\n]*https?://`),
+    `payment-rails-detail.md must define ${sourceId} with an official source URL`);
+}
+assert.match(railsDetail, /\*\*S3[^\n]*cannot be identified or confirmed from this repository/i,
+  'the contract-specific source must be explicitly disclosed as unavailable');
+assert.doesNotMatch(railsDetail, /source named in the implementation brief|applicable guidance/i,
+  'financial rules must not rely on vague source descriptions');
+for (const reportFact of [
+  /dba345c/, /5\.33 to (?:Ironclad )?0\.83/, /6\.67 to (?:Ironclad )?2\.83/, /at least 2/,
+  /\+131%/, /\+112%/, /n=3 per arm/, /one prompt/,
+  /4 of 120 (?:scored )?cells/, /anonymization leak was redacted/i, /approval was simulated/i,
+  /synthetic[^\n]*(?:no real PSP|did not use a real PSP)/i,
+]) {
+  assert.match(changelog, reportFact, `CHANGELOG.md is missing M14 fact ${reportFact}`);
+  assert.match(evaluation, reportFact, `evaluation README is missing M14 fact ${reportFact}`);
+}
+assert.match(changelog, /\]\(evaluations\/finance-v4\/README\.md\)/);
+assert.match(evaluation, /\]\(\.\.\/\.\.\/CHANGELOG\.md\)/);
 assert.match(rails, /P8[\s\S]*event ID[\s\S]*after refund/i);
 assert.match(backend, /Map[\s\S]*prototype-free registry[\s\S]*__proto__[\s\S]*constructor/i);
 for (const contract of [
