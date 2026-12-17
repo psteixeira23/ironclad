@@ -14,6 +14,22 @@ node install.js
 You will be prompted to choose which harness(es) to install for: Claude
 Code, GitHub Copilot CLI, OpenAI Codex, or all three.
 
+For automation, choose explicitly and suppress prompts:
+
+```bash
+node install.js --harness all --yes
+node install.js --harness claude,codex --dry-run
+node install.js --uninstall --dry-run
+node install.js --uninstall --yes
+```
+
+`--harness` accepts `claude`, `copilot`, `codex`, comma-separated names, or `all`.
+`--yes` requires an explicit harness choice and accepts the installer's default
+Claude floor. It never edits shell startup files to change `PATH`. `--dry-run`
+prints the managed paths without writing files. `--uninstall` asks before restoring
+files unless `--yes` is supplied; it restores only files that still match the
+installer's recorded version and preserves locally changed files.
+
 ## What it does
 
 1. Prompts for which harness(es) to install.
@@ -21,6 +37,8 @@ Code, GitHub Copilot CLI, OpenAI Codex, or all three.
    (created if missing, overwritten if present). This is the canonical
    shared copy every adapter's file-path references point to. Re-running
    the installer refreshes it.
+   Longer backend and Pix/card guidance is copied too, but the routing
+   instructions load those detail files only for matching tasks.
 3. **Claude Code**: creates `~/.claude/skills/ironclad/`, writes
    `SKILL.md` from the adapter template, and copies every `content/*.md`
    file into that same folder.
@@ -50,9 +68,22 @@ Code, GitHub Copilot CLI, OpenAI Codex, or all three.
    `export PATH=...` line to the detected shell rc file (for example
    `~/.zshrc`); no leaves shell configuration untouched and prints the
    line to add by hand.
+8. Running `ironclad init` in a project creates or updates `CLAUDE.md`,
+   `AGENTS.md`, and `.github/muse-instructions.md`, with the source version
+   and content SHA-256. It also copies the canonical Markdown rules into
+   `.ironclad/ironclad-content/`, so the project instructions work without
+   the user's home-directory installation.
 
 The whole run is idempotent: running it again updates an existing install
-in place instead of duplicating content.
+in place instead of duplicating content. A local manifest at
+`~/.ironclad/install-state.json` records original contents and installed hashes so
+the current installer can safely restore files it captured. It may contain copies
+of pre-existing instruction files and is written with mode `0600`. Backups are
+captured on the first run of this restore-aware installer; files overwritten by an
+older installer run cannot be reconstructed. Review the dry run before uninstalling.
+If a file changes after installation, uninstall preserves it and reports the path.
+Rules removed from the canonical source are removed on refresh only when their
+installed copy is unchanged.
 
 At the end, it prints a summary of what was installed, where, and for
 which harness(es), followed by a clear "✓ Ironclad installed
@@ -73,6 +104,11 @@ successfully." line.
 - No project-specific configuration is required; everything installs at
   the current user's home-directory scope, so it applies across every
   project that user opens (not other users on the same machine).
+- For an offline mirror, retain the full source or release archive and license
+  files. Generate and verify the archive checksum with
+  `shasum -a 256 ironclad-<version>.tar.gz > ironclad-<version>.tar.gz.sha256`
+  (or `sha256sum` on systems without `shasum`) and compare it with the checksum
+  published for that release before installing from the mirror.
 - If you only want to refresh the canonical content copy without
   touching any harness's install, run the installer and answer with no
   valid harness number. The canonical content and `ironclad` CLI command

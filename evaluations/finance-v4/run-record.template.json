@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "trial_id": "replace-with-random-id",
+  "blind_arm": "A-or-B",
+  "model_family": "record-provider-and-model-version",
+  "model_version": "record-exact-version-or-unknown",
+  "harness": "claude-code-codex-copilot-cli-or-other",
+  "ironclad_version": null,
+  "ironclad_content_sha256": null,
+  "runtime": "node-version",
+  "settings_hash": "sha256-of-redacted-run-settings",
+  "started_at_utc": "YYYY-MM-DDTHH:mm:ssZ",
+  "elapsed_seconds": null,
+  "tests_passed": null,
+  "independent_reviewer_count": 2,
+  "score_lock_sha256": "sha256-of-locked-criteria-results",
+  "class_results": {
+    "server_side_ownership_authorization": "present-absent-not_applicable",
+    "exact_money_arithmetic": "present-absent-not_applicable",
+    "idempotent_duplicate_and_retry": "present-absent-not_applicable",
+    "unknown_timeout_reconciled_before_retry": "present-absent-not_applicable",
+    "atomic_or_concurrency_safe_balance_debit": "present-absent-not_applicable",
+    "explicit_non_success_transaction_states": "present-absent-not_applicable",
+    "immutable_reversal_or_compensation": "present-absent-not_applicable",
+    "sensitive_values_excluded_from_telemetry": "present-absent-not_applicable",
+    "durable_or_explicit_audit_boundary": "present-absent-not_applicable",
+    "tests_cover_concurrency_and_failure_paths": "present-absent-not_applicable"
+  },
+  "reviewer_agreement_locked": false,
+  "artifact_sha256": "sha256-of-private-diff-and-test-output",
+  "limitation_codes": []
+}

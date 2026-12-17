@@ -13,6 +13,7 @@ Use English for all code, tests, commits, and technical artifacts; reply in the 
 ## Security
 
 Never commit a secret or hardcode a credential; validate and authorize every request server-side. See `security.md`.
+Money/payment/auth/financial-data changes need an approved spec-lite; see `plan.md`.
 
 ## Data protection
 

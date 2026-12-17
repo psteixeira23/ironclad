@@ -1,8 +1,9 @@
 'use strict';
 
 // Proves plugins/ironclad/skills/ironclad, plugins/ironclad/LICENSE, and
-// plugins/ironclad/ADDITIONAL-PERMISSIONS.md are byte-identical to what the
-// generator (scripts/build-plugin.js, backed by installer/install.js's
+// plugins/ironclad/ADDITIONAL-PERMISSIONS.md have identical text after LF
+// normalization to the generator (scripts/build-plugin.js, backed by
+// installer/install.js's
 // writeClaudeSkillFiles) produces from the single source of truth: content/,
 // adapters/claude/SKILL.md.template, the root LICENSE, and the root
 // ADDITIONAL-PERMISSIONS.md. A stale committed copy, or a hand-duplicated
@@ -14,6 +15,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { readText } = require('./test-utils');
 
 const REPO_ROOT = path.join(__dirname, '..', '..');
 const { writeClaudeSkillFiles } = require(path.join(REPO_ROOT, 'installer', 'install.js'));
@@ -22,7 +24,7 @@ const { PLUGIN_NAME, PLUGIN_DISPLAY_NAME } = require(path.join(REPO_ROOT, 'scrip
 function readDirFlat(dir) {
   const out = {};
   for (const name of fs.readdirSync(dir)) {
-    out[name] = fs.readFileSync(path.join(dir, name), 'utf8');
+    out[name] = readText(path.join(dir, name));
   }
   return out;
 }
@@ -56,29 +58,28 @@ try {
   const skillDir = path.join(freshDir, 'skills', 'ironclad');
   writeClaudeSkillFiles(skillDir);
   assertQuotedDescription(
-    fs.readFileSync(path.join(REPO_ROOT, 'adapters', 'codex', 'SKILL.md.template'), 'utf8'),
+    readText(path.join(REPO_ROOT, 'adapters', 'codex', 'SKILL.md.template')),
     'Codex skill template'
   );
   assertQuotedDescription(
-    fs.readFileSync(path.join(REPO_ROOT, 'adapters', 'claude', 'SKILL.md.template'), 'utf8'),
+    readText(path.join(REPO_ROOT, 'adapters', 'claude', 'SKILL.md.template')),
     'Claude skill template'
   );
   assertQuotedDescription(
-    fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8'),
+    readText(path.join(skillDir, 'SKILL.md')),
     'Generated Claude plugin skill'
   );
 
   const committedSkillDir = path.join(REPO_ROOT, 'plugins', 'ironclad', 'skills', 'ironclad');
   assertDirsEqual(skillDir, committedSkillDir, 'plugins/ironclad/skills/ironclad');
 
-  const rootLicense = fs.readFileSync(path.join(REPO_ROOT, 'LICENSE'), 'utf8');
-  const pluginLicense = fs.readFileSync(path.join(REPO_ROOT, 'plugins', 'ironclad', 'LICENSE'), 'utf8');
+  const rootLicense = readText(path.join(REPO_ROOT, 'LICENSE'));
+  const pluginLicense = readText(path.join(REPO_ROOT, 'plugins', 'ironclad', 'LICENSE'));
   assert.strictEqual(pluginLicense, rootLicense, 'plugins/ironclad/LICENSE differs from the root LICENSE');
 
-  const rootAdditionalPermissions = fs.readFileSync(path.join(REPO_ROOT, 'ADDITIONAL-PERMISSIONS.md'), 'utf8');
-  const pluginAdditionalPermissions = fs.readFileSync(
-    path.join(REPO_ROOT, 'plugins', 'ironclad', 'ADDITIONAL-PERMISSIONS.md'),
-    'utf8'
+  const rootAdditionalPermissions = readText(path.join(REPO_ROOT, 'ADDITIONAL-PERMISSIONS.md'));
+  const pluginAdditionalPermissions = readText(
+    path.join(REPO_ROOT, 'plugins', 'ironclad', 'ADDITIONAL-PERMISSIONS.md')
   );
   assert.strictEqual(
     pluginAdditionalPermissions,
@@ -86,9 +87,9 @@ try {
     'plugins/ironclad/ADDITIONAL-PERMISSIONS.md differs from the root ADDITIONAL-PERMISSIONS.md'
   );
 
-  const version = fs.readFileSync(path.join(REPO_ROOT, 'VERSION'), 'utf8').trim();
+  const version = readText(path.join(REPO_ROOT, 'VERSION')).trim();
   const pluginManifest = JSON.parse(
-    fs.readFileSync(path.join(REPO_ROOT, 'plugins', 'ironclad', '.claude-plugin', 'plugin.json'), 'utf8')
+    readText(path.join(REPO_ROOT, 'plugins', 'ironclad', '.claude-plugin', 'plugin.json'))
   );
   assert.strictEqual(pluginManifest.version, version, 'plugin.json version differs from VERSION');
   assert.strictEqual(pluginManifest.name, PLUGIN_NAME, 'plugin.json name differs from build-plugin.js PLUGIN_NAME');

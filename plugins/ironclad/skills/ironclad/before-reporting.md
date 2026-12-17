@@ -18,3 +18,10 @@ printed, and after which edit. A generic answer like "nothing skipped" or
 If any answer shows something was not done or not run, say which, in the
 first line of the report, instead of declaring completion with the
 caveat buried at the end.
+
+For financial changes, when review evidence was produced, verify the local
+`.ironclad/reviews/<review-id>.json` records the rules hash, trigger,
+participants when known, human-approval status, exceptions, and finding
+dispositions. Do not claim human approval, an external evaluation, or
+regulatory validation unless that evidence exists. Keep source code, prompts,
+transaction data, and personal identities out of evidence metadata.

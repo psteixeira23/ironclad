@@ -9,27 +9,49 @@ jobs:
   installer:
     name: Installer tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '20'
-      - name: Run installer tests (smoke, init, selection, core-definition, task-routing, codex-skill, voice-block, global-block, plugin-sync)
+      - name: Run installer tests (smoke, init, check, install-options, selection, core-definition, task-routing, financial-content, content-guidance, evaluation-harness, pr-review, codex-skill, voice-block, global-block, plugin-sync)
         run: npm test
         working-directory: installer
 
   hook:
     name: Version-bump hook test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run hook test
         run: bash scripts/test-hook.sh
+
+  financial-static-rules:
+    name: Financial static rule fixtures
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned Semgrep CLI
+        run: |
+          python3 -m venv /tmp/ironclad-semgrep
+          /tmp/ironclad-semgrep/bin/python -m pip install --disable-pip-version-check semgrep==1.186.0
+      - name: Test financial rule fixtures
+        run: /tmp/ironclad-semgrep/bin/semgrep --metrics=off --disable-version-check --test --config checks/semgrep/rules.yml checks/semgrep/tests/rules.test.js
+      - name: Exercise financial test template contract
+        run: node --test checks/templates/node/financial-contract.test.cjs
+        env:
+          IRONCLAD_FINANCE_TEST_ADAPTER: checks/templates/node/fixture-adapter.cjs

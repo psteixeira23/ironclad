@@ -1,80 +1,35 @@
 # Planning and Alignment
 
-The cheapest moment to catch a misunderstanding is before any code is
-written. This file describes how to align on a task first, so the work
-that follows builds the right thing instead of a plausible wrong thing.
+For schema or dependency changes, architecture decisions, significant
+restructuring, major runtime upgrades, or genuinely ambiguous requirements,
+align before coding. Skip routine, clear, low-risk fixes.
 
-## When to run this
+## Resolve and plan
 
-Run the alignment protocol before coding whenever the confirmation
-protocol in `ai-usage-policy.md` applies: a database schema change, a new
-dependency, an architectural decision, removing or significantly
-restructuring existing code, a major version upgrade, or any genuinely
-ambiguous requirement. Also run it whenever the user asks for a plan.
+Ask only what changes implementation. Confirm acceptance, boundary/data
+shape, important edge cases, and non-goals. Then state the files, approach,
+trade-off, verification, and scope; wait for explicit approval before edits.
 
-Do not run it for a task that is already clear and low-risk: a typo fix,
-a missing test with an obvious shape, a small isolated function, or
-formatting. Grilling someone over a trivial change is friction with no
-payoff, and it trains them to ignore the protocol.
+## Financial spec-lite
 
-## How to question
+Before changing money movement, balances, limits, fees, Pix/payments,
+authorization, or financial data, get approval for this one-screen spec:
 
-- Ask one question at a time, and wait for the answer before the next.
-  A batch of questions gets skimmed and half-answered; a single question
-  gets a real answer.
-- Ask only what changes the implementation. If a detail is low-stakes and
-  easily reversible, state the assumption in one line instead of asking,
-  per `ai-usage-policy.md`'s guidance for resolving the unknown.
-- Stop asking as soon as you have enough to proceed. The goal is
-  alignment, not interrogation for its own sake.
+```text
+Invariant:
+Idempotency key; retry/timeout:
+Authorized caller (server-derived identity):
+Reconciliation; reversal:
+Rollback/recovery:
+```
 
-## What to resolve before coding
+Keep fields concrete. Mark unknowns and leave behavior unchanged until they
+are resolved. Reuse an existing spec; do not duplicate it.
 
-- The actual requirement, stated back in your own words, and what "done"
-  means for it (the acceptance criteria).
-- The edge cases that would change the design, not every edge case.
-- The seam: the interface or boundary the change sits behind, since that
-  is what the tests will target, see `testing.md`.
-- The data shape, when the task touches persisted or transferred data.
-- The non-goals: what this change will deliberately not do, so scope does
-  not drift mid-implementation.
+## After approval
 
-## The plan
-
-Once aligned, write a short plan before touching code:
-
-- the files to be created or changed,
-- the approach, in a few sentences,
-- the main trade-off being made, if there is one,
-- the test strategy (what proves it works),
-- the non-goals.
-
-Keep it short. A plan is a shared understanding to confirm, not a
-document to admire.
-
-## Then stop
-
-Present the plan and wait for an explicit go-ahead before writing code.
-That pause is the whole point: it is where a wrong direction gets
-corrected while correcting it is still cheap. Once the plan is agreed, the
-seam is agreed, which is exactly what sets up test-first work, see
-`testing.md`.
-
-## After the plan is agreed
-
-The plan is where the thinking starts, not where it ends.
-
-- Build in the smallest increment that can be verified on its own, and
-  verify it before starting the next one. One large change delivered in
-  a single piece hides which part broke.
-- Run the check that proves the increment works before moving on. If no
-  such check exists yet, writing it is the first increment, see
-  `testing.md`.
-- If the plan turns out to be wrong halfway through, stop and say so
-  rather than quietly building something else. The plan was agreed on;
-  a different plan has to be agreed on too.
-- When the last increment is done, apply the checklist in
-  `before-reporting.md` before reporting completion.
+Build and verify the smallest increment before continuing. If the plan is
+wrong, stop and realign. Before reporting done, apply `before-reporting.md`.
 
 Related: `ai-usage-policy.md`, `testing.md`, `architecture.md`,
 `task-routing.md`.

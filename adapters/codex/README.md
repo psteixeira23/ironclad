@@ -14,6 +14,12 @@ The installer wraps this adapter's contribution in
 it replaces only that block and leaves the rest of the user's
 `AGENTS.md` untouched.
 
+The installed skill includes the financial rules and their referenced
+detail files. Load `finance.md` for money and transaction-state changes;
+read backend and Pix/card detail only when the task matches those controls.
+The in-memory financial fixture is a contract example, not production
+validation.
+
 ## Known limitations
 
 - Codex documentation describes a size cap for instruction files loaded
