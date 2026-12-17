@@ -72,25 +72,52 @@ run_hook
 
 echo "hook test passed: bump logic correct for fix, feat, breaking, none, idempotent"
 
-# plugin.json version stays equal to VERSION after a bump. Needs the real
-# scripts/build-plugin.js and installer/, so this clones the repo itself
-# into a throwaway directory instead of the minimal fixture above, and
-# points HOME at a throwaway directory too, never the real one.
-fake_home="$(mktemp -d)"
-clone_dir="$(mktemp -d)"
-git clone -q "$REPO_ROOT" "$clone_dir"
-cd "$clone_dir" || exit 1
-git config user.email t@example.com
-git config user.name tester
-git config commit.gpgsign false
-echo "9.9.0" > VERSION
-git add VERSION
-git commit -q -m "chore: test fixture start version"
-git commit -q --allow-empty -m "fix: a bug"
-HOME="$fake_home" USERPROFILE="$fake_home" bash .githooks/pre-push >/dev/null 2>&1
-plugin_version="$(node -e "console.log(require('./plugins/ironclad/.claude-plugin/plugin.json').version)")"
-[ "$(cat VERSION)" = "9.9.1" ] || fail "plugin-sync fixture: expected VERSION 9.9.1, got $(cat VERSION)"
-[ "$plugin_version" = "9.9.1" ] || fail "plugin.json version should track VERSION, got $plugin_version, expected 9.9.1"
-rm -rf "$clone_dir" "$fake_home"
+# Keep the plugin-sync repository synthetic too: only the baseline release
+# and the commit under test exist after setup, so the real branch history
+# cannot affect which bump the hook chooses.
+setup_plugin_repo() {
+  local start_version="$1" dir
+  dir="$(mktemp -d)"
+  mkdir -p "$dir/.githooks" "$dir/scripts" "$dir/installer" "$dir/bin" \
+    "$dir/adapters/claude" "$dir/plugins/ironclad/.claude-plugin"
+  cp "$HOOK" "$dir/.githooks/pre-push"
+  cp "$REPO_ROOT/scripts/build-plugin.js" "$dir/scripts/"
+  cp "$REPO_ROOT/installer/install.js" "$dir/installer/"
+  cp "$REPO_ROOT/bin/ironclad" "$dir/bin/"
+  cp -R "$REPO_ROOT/content" "$dir/"
+  cp "$REPO_ROOT/adapters/claude/SKILL.md.template" "$dir/adapters/claude/"
+  cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/ADDITIONAL-PERMISSIONS.md" "$dir/"
+  cp "$REPO_ROOT/plugins/ironclad/.claude-plugin/plugin.json" \
+    "$dir/plugins/ironclad/.claude-plugin/"
+  echo "$start_version" > "$dir/VERSION"
 
-echo "hook test passed: plugin.json version tracks VERSION after a bump"
+  git -C "$dir" init -q
+  git -C "$dir" config user.email t@example.com
+  git -C "$dir" config user.name tester
+  git -C "$dir" config commit.gpgsign false
+  git -C "$dir" add -A
+  git -C "$dir" commit -q -m "chore(release): fixture start $start_version"
+  echo "$dir"
+}
+
+test_plugin_sync_bump() {
+  local start_version="$1" subject="$2" expected_version="$3"
+  local fixture_dir fake_home plugin_version
+  fixture_dir="$(setup_plugin_repo "$start_version")"
+  fake_home="$(mktemp -d)"
+  cd "$fixture_dir" || exit 1
+  git commit -q --allow-empty -m "$subject"
+  HOME="$fake_home" USERPROFILE="$fake_home" bash .githooks/pre-push >/dev/null 2>&1
+  plugin_version="$(node -e "console.log(require('./plugins/ironclad/.claude-plugin/plugin.json').version)")"
+  [ "$(cat VERSION)" = "$expected_version" ] || \
+    fail "plugin-sync $subject: expected VERSION $expected_version, got $(cat VERSION)"
+  [ "$plugin_version" = "$expected_version" ] || \
+    fail "plugin-sync $subject: plugin.json expected $expected_version, got $plugin_version"
+  rm -rf "$fixture_dir" "$fake_home"
+}
+
+test_plugin_sync_bump 9.9.0 "fix: a bug" 9.9.1
+test_plugin_sync_bump 9.9.0 "feat: add a capability" 9.10.0
+test_plugin_sync_bump 9.9.0 "feat!: breaking change" 10.0.0
+
+echo "hook test passed: plugin version tracks patch, minor, and major bumps in isolated histories"
