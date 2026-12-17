@@ -61,8 +61,11 @@ const contentDir = path.join(home, '.ironclad', 'content');
 const copilotPath = path.join(home, '.copilot', 'copilot-instructions.md');
 const copilot = fs.readFileSync(copilotPath, 'utf8');
 assert.ok(
-  copilot.includes(`Canonical content directory: \`${contentDir}\`. For anything beyond a routine isolated edit, read \`${contentDir}/task-routing.md\` and the files it selects. Independently check risk overlays for trust boundaries, personal or regulated data (including user-linked identifiers), persistent state, and production impact; load every applicable overlay.`),
-  'Copilot must consult task-routing and independently check applicable risk overlays'
+  copilot.includes(`search \`${contentDir}/task-routing.md\` for the`)
+    && /matching behavior; do not load the full table/.test(copilot)
+    && /Read its primary and only\s+directly applicable risk overlays\./.test(copilot)
+    && copilot.includes('do not reopen files already present in context.'),
+  'Copilot must route selectively and avoid reloading already available guidance'
 );
 assert.ok(
   !copilot.includes('Use this canonical route table'),

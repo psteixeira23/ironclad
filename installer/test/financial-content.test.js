@@ -7,6 +7,9 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..', '..');
 const finance = fs.readFileSync(path.join(ROOT, 'content', 'finance.md'), 'utf8');
 const rails = fs.readFileSync(path.join(ROOT, 'content', 'payment-rails.md'), 'utf8');
+const railsDetail = fs.readFileSync(path.join(ROOT, 'content', 'payment-rails-detail.md'), 'utf8');
+const backend = fs.readFileSync(path.join(ROOT, 'content', 'backend.md'), 'utf8');
+const paymentRailsCatalog = `${rails}\n${railsDetail}`;
 const telemetry = fs.readFileSync(path.join(ROOT, 'content', 'telemetry.md'), 'utf8');
 const telemetryLens = fs.readFileSync(
   path.join(ROOT, 'content', 'pr-review-observability.md'),
@@ -62,13 +65,15 @@ for (const invariant of [
 }
 
 for (let i = 1; i <= 26; i += 1) {
-  assert.match(rails, new RegExp(`\\bP${i}\\b`), `payment-rails.md is missing Pix rule P${i}`);
+  assert.match(paymentRailsCatalog, new RegExp(`\\bP${i}\\b`), `payment-rails guidance is missing Pix rule P${i}`);
 }
 for (let i = 1; i <= 12; i += 1) {
-  assert.match(rails, new RegExp(`\\bC${i}\\b`), `payment-rails.md is missing card rule C${i}`);
+  assert.match(paymentRailsCatalog, new RegExp(`\\bC${i}\\b`), `payment-rails guidance is missing card rule C${i}`);
 }
-assert.match(rails, /source|fonte/i);
-assert.match(rails, /verify|confirm/i, 'uncertain requirements must be marked for verification');
+assert.match(paymentRailsCatalog, /source|fonte/i);
+assert.match(paymentRailsCatalog, /verify|confirm/i, 'uncertain requirements must be marked for verification');
+assert.match(rails, /P8[\s\S]*event ID[\s\S]*after refund/i);
+assert.match(backend, /Map[\s\S]*prototype-free registry[\s\S]*__proto__[\s\S]*constructor/i);
 for (const contract of [
   /one typed boundary/i,
   /event-specific allowlist/i,
@@ -96,10 +101,15 @@ assert.match(telemetryLens, /canary tests/i);
 assert.match(prReview, /observability` \(`pr-review-observability\.md`/);
 assert.match(prReview, /CLI selects it for signal-related paths/);
 assert.match(plan, /Financial spec-lite/);
-assert.match(plan, /money invariant/i);
-assert.match(plan, /idempotency key/i);
-assert.match(plan, /reconciliation and reversal/i);
-assert.match(plan, /rollback or recovery/i);
+assert.match(plan, /Invariant:/i);
+assert.match(plan, /Idempotency key; retry\/timeout:/i);
+assert.match(plan, /Reconciliation; reversal:/i);
+assert.match(plan, /Rollback\/recovery:/i);
+assert.match(plan, /one-screen spec/i);
+assert.match(finance, /request fingerprint.*customer, charge, currency, amount, and operation/i);
+assert.match(finance, /replay after refund/i);
+assert.match(finance, /exact commands and result output/i);
+assert.match(finance, /31 Jan.*28\/29 Feb.*31 Mar/);
 assert.match(aiPolicy, /require the approved financial\s+spec-lite.*before the first code change/s);
 assert.ok(/money\/payment\/auth\/financial-data.*spec-lite; see `plan\.md`/i.test(floor));
 

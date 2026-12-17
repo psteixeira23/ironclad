@@ -13,6 +13,8 @@ rules:
       - pattern-either:
           - pattern: Number($VALUE)
           - pattern: parseFloat($VALUE)
+          - pattern: parseInt($VALUE, ...)
+          - pattern: +$VALUE
       - metavariable-regex:
           metavariable: $VALUE
           regex: (?i).*(amount|balance|money|price|fee|cents|total).*

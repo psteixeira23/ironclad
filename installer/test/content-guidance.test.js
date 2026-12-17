@@ -29,4 +29,34 @@ for (const file of ['model-tiers.md', 'sandbox-claude.md', 'sandbox-codex.md', '
   assert.ok(routing.includes(file), `task-routing.md should route ${file}`);
 }
 
-console.log('content-guidance: model tiers and harness-specific sandbox routes passed');
+const copilotInstructions = fs.readFileSync(
+  path.join(__dirname, '..', '..', 'adapters', 'copilot', 'instructions.md.template'),
+  'utf8'
+);
+assert.match(copilotInstructions, /search[\s\S]*task-routing\.md[\s\S]*matching behavior; do not load the full table/i);
+assert.match(copilotInstructions, /do not reopen files already present in context/i);
+
+const selectedFinancialGuidance = [
+  'adapters/copilot/instructions.md.template',
+  'content/floor.md',
+  'content/task-routing.md',
+  'content/finance.md',
+  'content/payment-rails.md',
+  'content/concurrency.md',
+  'content/database.md',
+  'content/backend.md',
+  'content/security.md',
+  'content/resilience.md',
+  'content/testing.md',
+  'content/plan.md',
+];
+const financialContextBytes = selectedFinancialGuidance.reduce((total, relativePath) => (
+  total + Buffer.byteLength(fs.readFileSync(path.join(__dirname, '..', '..', relativePath), 'utf8'), 'utf8')
+), 0);
+const maxFinancialContextBytes = 42000;
+assert.ok(
+  financialContextBytes <= maxFinancialContextBytes,
+  `financial Copilot guidance is ${financialContextBytes} UTF-8 bytes; must not exceed ${maxFinancialContextBytes}`
+);
+
+console.log(`content-guidance: routes, sandbox guidance, and financial Copilot context ${financialContextBytes} UTF-8 bytes (<= ${maxFinancialContextBytes}) passed`);

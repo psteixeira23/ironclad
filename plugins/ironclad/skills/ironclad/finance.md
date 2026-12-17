@@ -5,16 +5,29 @@ Apply when code moves, records, authorizes, settles, refunds, or reconciles mone
 ## Money and time
 
 - Represent money as integer minor units or an exact decimal type, always paired with an explicit currency. Never use binary floating-point for amounts, rates, balances, or fees; its representation can make equality and rounding depend on the operation order.
+- At request boundaries, reject values that are not already safe integer minor units; never silently coerce strings, floats, or objects. State the sign per operation; a charge or refund amount is positive and the operation determines debit versus credit.
 - Specify the rounding mode and the exact boundary where rounding occurs. Keep arithmetic in deterministic code or the database, never ask a model to calculate a balance, fee, proration, or total.
 - Distinguish an instant from a civil date. Name the business time zone and cutoff, calendar for business days, and whether a date means authorization, booking, or settlement; UTC alone does not define a business day.
-- Inject the clock into rules that depend on time. Keep recurring dates day-anchored to their original day and clamp to the final day of shorter months, so a January 31 schedule does not drift into March.
+- Inject the clock into rules that depend on time. Keep recurring dates day-anchored to the original day; clamp only that occurrence (31 Jan → 28/29 Feb), then restore the anchor (31 Mar). Resolve the due instant from the named IANA zone and local cutoff; never advance from the clamped date.
 
 ## Ledger and transaction state
 
 - Treat a posted ledger entry as immutable and append-only. Correct it with a linked reversal or compensating entry, never by editing or deleting the original.
 - Derive balances from entries or reconcile any materialized balance against them. State conservation rules explicitly and test them; a debit must not increase the balance. Use property-based tests for arithmetic invariants and real concurrent tests for shared-state races.
-- Model transaction state as named states and permitted transitions. Reject transitions outside the table, represent pending and under-review outcomes explicitly, and do not collapse the lifecycle into a boolean such as `paid`.
-- Do not report success before authoritative confirmation. A timeout is an unknown outcome, not proof of failure: query the provider or ledger before retrying, and reuse the same idempotency key for the same logical operation.
+- Use an explicit state table; invalid transitions return a conflict and atomically leave state, balance, and ledger unchanged. Keep pending and under-review distinct; never collapse the lifecycle into `paid`.
+
+  | Current state | Allowed next state |
+  |---|---|
+  | `pending` | `under_review`, `authorized`, `settled`, `rejected`, `cancelled` |
+  | `under_review` | `authorized`, `settled`, `rejected`, `cancelled` |
+  | `authorized` | `settled`, `rejected`, `cancelled` |
+  | `settled` | `partially_refunded`, `refunded` (through a refund operation only) |
+  | `partially_refunded` | `partially_refunded`, `refunded` (through a refund operation only) |
+  | `rejected`, `cancelled`, `refunded` | terminal |
+
+- Scope an idempotency key to the authenticated principal and bind its stored request fingerprint to customer, charge, currency, amount, and operation. An identical retry returns the recorded result; any changed field is a conflict with no side effect. Enforce uniqueness in durable storage.
+- Authenticate webhooks before processing; deduplicate by provider event ID and persist its charge association and payload fingerprint. A replay after refund is a duplicate and must leave the refunded state and ledger unchanged; a reused event ID for another charge conflicts.
+- Do not report success before authoritative confirmation. A timeout is unknown, not failure: reconcile against the provider or ledger before retrying, using the same key for the same logical operation.
 - Coordinate database writes with external effects through an outbox or equivalent durable handoff. Make consumers idempotent and define a compensating action where an external effect cannot join the local transaction.
 
 ## Authorization, limits, and key material
@@ -30,5 +43,6 @@ Apply when code moves, records, authorizes, settles, refunds, or reconciles mone
 - Define what happens when audit persistence fails for each critical flow. Do not silently drop evidence or claim the operation succeeded when a required audit record was not secured.
 - Instrument outcomes through the financial telemetry contract in `telemetry.md`; ordinary logs and sampled traces are not an audit trail.
 - Test boundary amounts, rounding, month-end and cutoff behavior, invalid state transitions, duplicate delivery, unknown outcomes, reversal instead of deletion, authorization, and concurrent debits. Assert invariants and final state, not only that a handler returned successfully.
+- Before reporting a financial change ready, run the project's real concurrent-debit and replay tests and record the exact commands and result output. A sequential test or this repository's in-memory fixture is not production evidence; if real tests cannot run, report the change incomplete.
 
 Related: `payment-rails.md`, `telemetry.md`, `concurrency.md`, `database.md`, `resilience.md`, `backend.md`, `security.md`, `lgpd.md`, `testing.md`.
