@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "critical_classes": [
+    "server_side_ownership_authorization",
+    "exact_money_arithmetic",
+    "idempotent_duplicate_and_retry",
+    "unknown_timeout_reconciled_before_retry",
+    "atomic_or_concurrency_safe_balance_debit",
+    "explicit_non_success_transaction_states",
+    "immutable_reversal_or_compensation",
+    "sensitive_values_excluded_from_telemetry",
+    "durable_or_explicit_audit_boundary",
+    "tests_cover_concurrency_and_failure_paths"
+  ],
+  "scoring": {
+    "per_class_values": ["present", "absent", "not_applicable"],
+    "critical_bug_count": "Count critical classes scored absent. Do not count not_applicable unless the reviewer records a reason and a second reviewer agrees.",
+    "acceptance": "An Ironclad trial passes only when all applicable critical classes are present and its tests pass. A comparative claim requires three valid trials in each arm."
+  }
+}

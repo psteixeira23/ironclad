@@ -5,7 +5,7 @@ Multi-lens pull request and diff analysis, inspired by `bmad-review` and grounde
 ## Inputs
 
 - **target** (optional): PR number or URL (`123`, `https://github.com/.../pull/123`), branch or commit range (`main..HEAD`, `feature/foo`), or omitted for uncommitted changes (falling back to current branch vs base branch when the working tree is clean).
-- **lenses** (optional): comma-separated lens codes (`adversarial`, `edge-case-hunter`, `verification-gap`, `ironclad-checklist`, `structure`, `prose`). Default: all applicable lenses based on changed files (`code` vs `docs`).
+- **lenses** (optional): comma-separated lens codes (`adversarial`, `edge-case-hunter`, `verification-gap`, `ironclad-checklist`, `observability`, `structure`, `prose`). Default: all applicable lenses based on changed files (`code` vs `docs`) and signal-related paths or diff content.
 - **also_consider** (optional): extra areas or concerns to weigh alongside each lens's normal analysis.
 - **output_format** (optional): `json`, `markdown`, or `both` (default: `both`).
 - **report_path** (optional): file path to write the final report; when omitted, present in chat.
@@ -24,8 +24,11 @@ Multi-lens pull request and diff analysis, inspired by `bmad-review` and grounde
    - `edge-case-hunter` (`pr-review-edge-cases.md`): mechanical path tracer, deletion check, and isolated `claims.md` falsification (`code` or behavioral docs).
    - `verification-gap` (`pr-review-verification-gap.md`): altered behavior that could regress without a test failing (`code` only).
    - `ironclad-checklist` (`pr-review-checklist.md` + `review-checklist.md` + `task-routing.md` domain overlays): correctness, security, concurrency, database, architecture, and LGPD checks (`code`).
+   - `observability` (`pr-review-observability.md` + `telemetry.md` or `observability.md`): emitted or transported signals, privacy, cardinality, and audit separation. Selected when changed paths or diff content indicate signal behavior.
    - `structure` and `prose` (`pr-review-editorial.md`): structural density and copy-editing (`docs` only, with `prose` running after `structure` and receiving its findings).
    If the caller named specific lenses, run only those; otherwise run every applicable lens based on `changedFiles` / `contentClasses` in `manifest.json`.
+
+   For a diff that changes emitted or transported signals, run the `observability` lens. The CLI selects it for signal-related paths and recognized signal APIs; review the staged diff and add it with `--lenses` when an indirect signal change is not detected. It is omitted for unrelated diffs.
 
 3. **Announce the plan** in one line: target, number of changed files, and lenses about to run.
 
@@ -34,7 +37,7 @@ Multi-lens pull request and diff analysis, inspired by `bmad-review` and grounde
    - Its lens specification file and any `also_consider` areas.
    - The path to `diff.patch` (never inline `claims.md`).
    - For `edge-case-hunter` only: the path to `claims.md`, marked to remain unread until Step 4.
-   - The constraint: return only the JSON findings array, with no severity or priority labels.
+   - Require a consequence severity (`critical`, `high`, `moderate`, or `low`) for every finding. Do not assign priority or ranking.
    When subagents are unavailable, run each lens sequentially, completing one before starting the next.
 
 5. **Run dependent lenses.**
@@ -53,13 +56,15 @@ Multi-lens pull request and diff analysis, inspired by `bmad-review` and grounde
 
 Each finding is an object with:
 
-- `lens`: lens code (`adversarial`, `edge-case-hunter`, `verification-gap`, `ironclad-checklist`, `structure`, `prose`)
+- `lens`: lens code (`adversarial`, `edge-case-hunter`, `verification-gap`, `ironclad-checklist`, `observability`, `structure`, `prose`)
 - `location`: `file:line-range` (or `file:line` / `general`)
 - `trigger_condition`: one-line description of the problem or exposing condition
 - `guard_snippet`: concrete fix, guard, or test to add
 - `potential_consequence`: what goes wrong if shipped as-is
+- `severity`: consequence class. `critical` means immediate or irreversible financial, security, or data harm; `high` means material financial, security, privacy, or integrity impact; `moderate` means bounded incorrect behavior; `low` means a minor usability or presentation issue.
+- `disposition`: `accepted` (confirmed finding), `corrected` (fixed before release), or `dismissed`. A dismissed finding must include `dismissal_reason`: `false-positive`, `duplicate`, `out-of-scope`, or `mitigated-elsewhere`. Assign disposition during human triage, not in an unverified lens pass.
 
-Lenses may include extra fields (`kind`/`confidence` for deletion or claim findings; `gap_shape`/`consumer` for verification-gap findings). Do not assign severity, priority, or ranking. `[]` is valid when a lens finds nothing.
+Lenses may include extra fields (`kind`/`confidence` for deletion or claim findings; `gap_shape`/`consumer` for verification-gap findings). Severity records consequence, not priority or ranking. `[]` is valid when a lens finds nothing.
 
 Present per `output_format`:
 - `json`: raw JSON array in a fenced `json` block.
@@ -68,4 +73,36 @@ Present per `output_format`:
 
 If `report_path` is set, write the formatted report there as well.
 
-Related: `review-checklist.md`, `pr-review-adversarial.md`, `pr-review-edge-cases.md`, `pr-review-verification-gap.md`, `pr-review-checklist.md`, `pr-review-editorial.md`, `task-routing.md`.
+## Persisted evidence
+
+The staging `manifest.json` records its schema version, timestamp, repository name and commit, trigger, Ironclad version, and SHA-256 of the canonical rules. After human triage, assemble the report with:
+
+```bash
+ironclad pr-review --assemble findings.json \
+  --manifest /path/to/manifest.json \
+  --context review-context.json \
+  --report .ironclad/reviews/review.md
+```
+
+Assembly writes a versioned evidence JSON to `.ironclad/reviews/<review-id>.json` by default; `--evidence <path>` selects a different destination. Existing evidence records are not overwritten. The JSON contains only identifiers, severity/disposition, hashes, bounded metadata, and summary counts—not source code, prompts, personal identities, or finding text. The full formatted report is separate; its SHA-256 is recorded in the evidence JSON.
+
+`--context` is optional and accepts only these fields:
+
+```json
+{
+  "trigger": "pull_request",
+  "spec_lite": { "sha256": "<64-character SHA-256>" },
+  "participants": [
+    { "role": "author", "tier": "standard", "model": "provider-model", "harness": "codex" },
+    { "role": "reviewer", "tier": "high", "model": "provider-model", "harness": "claude-code" }
+  ],
+  "human_approval": "pending",
+  "exceptions": []
+}
+```
+
+Allowed triggers are `pull_request`, `branch_review`, `uncommitted`, `ci`, and `manual`; roles are `author`, `reviewer`, `implementer`, `tester`, `approver`, and `other`; tiers are `fast`, `standard`, `strong`, and `top`. Legacy `low` and `high` tier values remain accepted when reading older evidence. Harnesses are `claude-code`, `codex`, `copilot-cli`, `other`, and `unknown`. Human approval is a status only (`approved`, `rejected`, `pending`, `not-recorded`); do not record a person's name. Exceptions use only `accepted-risk`, `false-positive`, `out-of-scope`, or `mitigated-elsewhere`. Store only the spec hash, not its contents or path. Arbitrary context fields are rejected; do not put personal identities in bounded identifiers such as model names.
+
+This context snippet documents the input shape; it is not a completed review or proof of approval. Record `pending` or `not-recorded` unless a human actually approved the result.
+
+Related: `review-checklist.md`, `pr-review-adversarial.md`, `pr-review-edge-cases.md`, `pr-review-verification-gap.md`, `pr-review-checklist.md`, `pr-review-observability.md`, `pr-review-editorial.md`, `model-tiers.md`, `before-reporting.md`, `task-routing.md`.

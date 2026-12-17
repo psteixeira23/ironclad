@@ -7,6 +7,11 @@
   code receives the same review, tests, and standards as other code.
 - Never put real personal data of any person into a chat. Use
   synthetic or anonymized data; see `lgpd.md`.
+- The implementer is not the reviewer. For financial changes, the reviewer
+  starts from the diff in fresh context without the author's claims; a human
+  approver remains distinct from the implementer and is not replaced by an
+  agent or automated review. `ironclad init` offers an optional CODEOWNERS
+  example; teams decide whether and how to enforce branch protection.
 
 ## Confirmation protocol
 
@@ -15,6 +20,11 @@ new dependencies, architectural decisions, significant restructuring, major
 runtime/framework upgrades, or genuinely ambiguous requirements. State files,
 approach, and trade-offs. For ambiguity, follow `plan.md`, ask one question at
 a time, then present the plan and wait.
+
+For work changing a balance, limit, fee, Pix/payment flow, financial
+authorization, or financial-data migration, require the approved financial
+spec-lite in `plan.md` before the first code change. Reuse an existing project
+spec rather than duplicating it; do not add this ceremony outside that trigger.
 
 No plan is needed for a clear bug fix, a missing test, a small isolated
 function, or formatting.

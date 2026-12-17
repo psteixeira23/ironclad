@@ -48,6 +48,11 @@ try {
   assert.strictEqual(dirtyManifest.status, 'staged');
   assert.strictEqual(dirtyManifest.source, 'uncommitted');
   assert.deepStrictEqual(dirtyManifest.changedFiles.sort(), ['app.js', 'extra.js']);
+  assert.match(dirtyManifest.ironclad.version, /^\d+\.\d+\.\d+/);
+  assert.match(dirtyManifest.ironclad.content_sha256, /^[a-f0-9]{64}$/);
+  assert.match(dirtyManifest.created_at, /^\d{4}-\d\d-\d\dT/);
+  assert.strictEqual(dirtyManifest.repository.name, 'repo');
+  assert.match(dirtyManifest.repository.commit, /^[a-f0-9]{40}$/);
   const dirtyDiff = fs.readFileSync(dirtyManifest.diffPath, 'utf8');
   assert.ok(dirtyDiff.includes('function greet(name)'), 'diff.patch must include modified file');
   assert.ok(dirtyDiff.includes('module.exports = 42;'), 'diff.patch must include untracked file');
@@ -101,9 +106,36 @@ try {
   assert.deepStrictEqual(docsManifest.contentClasses, ['docs']);
   assert.deepStrictEqual(docsManifest.lenses, ['adversarial', 'structure', 'prose']);
 
+  // 5b. Signal changes automatically select the observability lens.
+  runGit(['checkout', 'main'], repoDir);
+  runGit(['checkout', '-b', 'feat/telemetry'], repoDir);
+  fs.writeFileSync(path.join(repoDir, 'app.js'), 'function settle() { telemetry.emit("payment.settled"); }\n', 'utf8');
+  runGit(['add', 'app.js'], repoDir);
+  runGit(['commit', '-m', 'feat: emit settlement signal'], repoDir);
+  const telemetryOut = path.join(tmpRoot, 'out-telemetry');
+  const telemetryRes = runCli(['--base', 'main', '--out', telemetryOut, '--json'], repoDir);
+  assert.strictEqual(telemetryRes.status, 0, telemetryRes.stderr);
+  assert.deepStrictEqual(JSON.parse(telemetryRes.stdout).lenses, [
+    'adversarial', 'edge-case-hunter', 'verification-gap', 'ironclad-checklist', 'observability',
+  ]);
+
   // 6. --assemble renders canonical markdown + json report with cross-lens overlap
   const findingsPath = path.join(tmpRoot, 'findings.json');
   const assembledReportPath = path.join(tmpRoot, 'assembled.md');
+  const contextPath = path.join(tmpRoot, 'context.json');
+  const evidencePath = path.join(tmpRoot, 'evidence.json');
+  fs.writeFileSync(contextPath, JSON.stringify({
+    trigger: 'pull_request',
+    spec_lite: {
+      sha256: 'a'.repeat(64),
+    },
+    participants: [
+      { role: 'author', tier: 'standard', model: 'gpt-4.1', harness: 'codex' },
+      { role: 'reviewer', tier: 'high', model: 'claude-3.7-sonnet', harness: 'claude-code' },
+    ],
+    human_approval: 'approved',
+    exceptions: ['accepted-risk'],
+  }), 'utf8');
   fs.writeFileSync(findingsPath, JSON.stringify([
     {
       lens: 'adversarial',
@@ -111,6 +143,8 @@ try {
       trigger_condition: 'Missing null guard on name',
       guard_snippet: 'if (!name) throw new TypeError("name required");',
       potential_consequence: 'Returns "hi undefined" to caller',
+      severity: 'high',
+      disposition: 'accepted',
     },
     {
       lens: 'edge-case-hunter',
@@ -118,16 +152,64 @@ try {
       trigger_condition: 'Empty string name accepted without validation',
       guard_snippet: 'if (typeof name !== "string" || !name.trim()) return "hi";',
       potential_consequence: 'Produces trailing space greeting',
+      severity: 'low',
+      disposition: 'dismissed',
+      dismissal_reason: 'false-positive',
     },
   ]), 'utf8');
 
-  const assembleRes = runCli(['--assemble', findingsPath, '--format', 'both', '--report', assembledReportPath], repoDir);
+  const assembleRes = runCli([
+    '--assemble', findingsPath,
+    '--manifest', path.join(dirtyOut, 'manifest.json'),
+    '--context', contextPath,
+    '--evidence', evidencePath,
+    '--format', 'both',
+    '--report', assembledReportPath,
+  ], repoDir);
   assert.strictEqual(assembleRes.status, 0, assembleRes.stderr);
   const reportText = fs.readFileSync(assembledReportPath, 'utf8');
   assert.ok(reportText.includes('## Cross-lens overlap'), 'report must highlight cross-lens overlap');
   assert.ok(reportText.includes('`app.js:1` flagged by: adversarial, edge-case-hunter'));
   assert.ok(reportText.includes('## Lens: adversarial (1)'));
   assert.ok(reportText.includes('## Canonical JSON'));
+  assert.match(reportText, /Severity: high/);
+  assert.match(reportText, /Disposition: dismissed \(false-positive\)/);
+  const evidence = JSON.parse(fs.readFileSync(evidencePath, 'utf8'));
+  assert.strictEqual(evidence.schema_version, 1);
+  assert.match(evidence.review_id, /^[a-f0-9]{64}$/);
+  assert.deepStrictEqual(evidence.ironclad, dirtyManifest.ironclad);
+  assert.deepStrictEqual(evidence.repository, dirtyManifest.repository);
+  assert.strictEqual(evidence.trigger, 'pull_request');
+  assert.deepStrictEqual(evidence.spec_lite, {
+    sha256: 'a'.repeat(64),
+  });
+  assert.deepStrictEqual(evidence.participants, [
+    { role: 'author', tier: 'standard', model: 'gpt-4.1', harness: 'codex' },
+    { role: 'reviewer', tier: 'high', model: 'claude-3.7-sonnet', harness: 'claude-code' },
+  ]);
+  assert.strictEqual(evidence.human_approval, 'approved');
+  assert.deepStrictEqual(evidence.exceptions, ['accepted-risk']);
+  assert.deepStrictEqual(evidence.findings.map(({ severity, disposition, dismissal_reason }) => ({
+    severity,
+    disposition,
+    dismissal_reason,
+  })), [
+    { severity: 'high', disposition: 'accepted', dismissal_reason: null },
+    { severity: 'low', disposition: 'dismissed', dismissal_reason: 'false-positive' },
+  ]);
+  assert.ok(!JSON.stringify(evidence).includes('guard_snippet'), 'evidence must not persist source or suggested code');
+
+  const defaultEvidenceResult = runCli([
+    '--assemble', findingsPath,
+    '--manifest', path.join(dirtyOut, 'manifest.json'),
+    '--context', contextPath,
+    '--format', 'json',
+  ], repoDir);
+  assert.strictEqual(defaultEvidenceResult.status, 0, defaultEvidenceResult.stderr);
+  const defaultEvidenceDir = path.join(repoDir, '.ironclad', 'reviews');
+  const evidenceFiles = fs.readdirSync(defaultEvidenceDir);
+  assert.strictEqual(evidenceFiles.length, 1, 'evidence must persist by default');
+  assert.match(evidenceFiles[0], /^[a-f0-9]{64}\.json$/);
 
   // 7. --assemble rejects malformed findings
   const badFindingsPath = path.join(tmpRoot, 'bad-findings.json');
@@ -136,7 +218,29 @@ try {
   assert.notStrictEqual(badAssemble.status, 0);
   assert.ok(badAssemble.stderr.includes('missing required string field'));
 
-  console.log('pr-review: CLI stages diff/claims separately, classifies code/docs, assembles reports, and validates flags');
+  const invalidFindings = path.join(tmpRoot, 'invalid-findings.json');
+  const validFinding = {
+    lens: 'adversarial',
+    location: 'app.js:1',
+    trigger_condition: 'A condition was reached',
+    guard_snippet: 'Add a guard',
+    potential_consequence: 'A regression occurs',
+    severity: 'high',
+    disposition: 'accepted',
+  };
+  for (const [label, finding] of [
+    ['lens', { ...validFinding, lens: 'unknown' }],
+    ['severity', { ...validFinding, severity: 'urgent' }],
+    ['disposition', { ...validFinding, disposition: 'ignored' }],
+    ['dismissal reason', { ...validFinding, disposition: 'dismissed' }],
+  ]) {
+    fs.writeFileSync(invalidFindings, JSON.stringify([finding]), 'utf8');
+    const invalidResult = runCli(['--assemble', invalidFindings, '--manifest', path.join(dirtyOut, 'manifest.json')], repoDir);
+    assert.notStrictEqual(invalidResult.status, 0, `${label} must be validated`);
+    assert.ok(invalidResult.stderr.length > 0, `${label} failure must be explicit`);
+  }
+
+  console.log('pr-review: versioned evidence, severity/disposition validation, staging, and report assembly passed');
 } finally {
   fs.rmSync(tmpRoot, { recursive: true, force: true });
 }

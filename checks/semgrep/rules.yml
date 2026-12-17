@@ -1,0 +1,39 @@
+rules:
+  - id: ironclad-finance-float-coercion
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Numeric coercion of a variable named like a monetary amount can lose exact decimal semantics. Keep money in integer minor units or an exact decimal type.
+    metadata:
+      category: correctness
+      confidence: medium
+      technology: [javascript, typescript]
+      references:
+        - ../../content/finance.md
+    patterns:
+      - pattern-either:
+          - pattern: Number($VALUE)
+          - pattern: parseFloat($VALUE)
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: (?i).*(amount|balance|money|price|fee|cents|total).*
+
+  - id: ironclad-telemetry-sensitive-object-field
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: A sensitive field appears in a structured log call. Use an allowlisted telemetry event and synthetic canary tests.
+    metadata:
+      category: security
+      confidence: medium
+      technology: [javascript, typescript]
+      references:
+        - ../../content/telemetry.md
+    patterns:
+      - pattern-either:
+          - pattern: 'console.$METHOD({..., $FIELD: $VALUE, ...})'
+          - pattern: '$LOGGER.$METHOD({..., $FIELD: $VALUE, ...})'
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(log|info|warn|error|debug|trace)$
+      - metavariable-regex:
+          metavariable: $FIELD
+          regex: (?i)^(pan|card(number)?|cvv|cvc|cid|pin|cpf|cnpj|pix(key)?|authorization|access[_-]?token|jwt)$

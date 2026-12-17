@@ -31,6 +31,5 @@ docs/
 experimento/
 temp/
 
-# Internal development history; keep locally, outside the published skill repo
-CHANGELOG.md
+# Optional local contributor notes.
 CONTRIBUTING.md

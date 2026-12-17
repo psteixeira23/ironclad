@@ -4,25 +4,18 @@
 /**
  * Ironclad CLI.
  *
- * Reports the installed version, and `init` writes a short reminder
- * block into a project's CLAUDE.md so Claude Code consults Ironclad
- * deterministically instead of relying on automatic skill invocation,
- * which is probabilistic. Otherwise, engineering standards work happens
- * through the skill/adapter installed for your harness (Claude Code,
- * GitHub Copilot, or OpenAI Codex), invoked from within that harness.
+ * Reports the installed version, and `init` writes versioned project
+ * instructions for Claude Code, Codex, and Copilot from canonical content.
  */
 
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 
 const IRONCLAD_START = '<!-- IRONCLAD START -->';
 const IRONCLAD_END = '<!-- IRONCLAD END -->';
-
-function skillDir() {
-  return path.join(os.homedir(), '.claude', 'skills', 'ironclad');
-}
 
 function countOccurrences(haystack, needle) {
   let count = 0;
@@ -40,12 +33,7 @@ function countOccurrences(haystack, needle) {
 // unterminated "IRONCLAD START" (typed by hand, or copy-pasted) ends up
 // merged with a later `init` run's real END marker, deleting everything
 // the user wrote in between on the very next run.
-function upsertDemarcatedBlock(filePath, blockContent) {
-  let existing = '';
-  if (fs.existsSync(filePath)) {
-    existing = fs.readFileSync(filePath, 'utf8');
-  }
-
+function renderDemarcatedBlock(existing, blockContent, filePath) {
   const startCount = countOccurrences(existing, IRONCLAD_START);
   const endCount = countOccurrences(existing, IRONCLAD_END);
   const startIdx = existing.indexOf(IRONCLAD_START);
@@ -67,9 +55,113 @@ function upsertDemarcatedBlock(filePath, blockContent) {
     );
   }
 
+  return updated;
+}
+
+function upsertDemarcatedBlock(filePath, blockContent) {
+  const existing = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : '';
+  const updated = renderDemarcatedBlock(existing, blockContent, filePath);
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, updated, 'utf8');
   return updated;
+}
+
+function resolveContentSource() {
+  const candidates = [
+    path.join(__dirname, '..', 'content'),
+    path.join(os.homedir(), '.ironclad', 'content'),
+  ];
+  for (const candidate of candidates) {
+    if (!fs.existsSync(candidate) || !fs.lstatSync(candidate).isDirectory()) {
+      continue;
+    }
+    if (fs.existsSync(path.join(candidate, 'floor.md'))
+      && fs.existsSync(path.join(candidate, 'task-routing.md'))) {
+      return candidate;
+    }
+  }
+  throw new Error('Canonical Ironclad content was not found. Run the installer or use a repository checkout.');
+}
+
+function listContentFiles(contentDir) {
+  const files = fs.readdirSync(contentDir)
+    .filter((name) => name.endsWith('.md'))
+    .sort();
+  if (files.length === 0) {
+    throw new Error(`No canonical Markdown files found in ${contentDir}.`);
+  }
+  for (const name of files) {
+    const filePath = path.join(contentDir, name);
+    if (!fs.lstatSync(filePath).isFile()) {
+      throw new Error(`Canonical content is not a regular file: ${filePath}`);
+    }
+  }
+  return files;
+}
+
+function readContentVersion(contentDir) {
+  const versionPath = path.join(path.dirname(contentDir), 'VERSION');
+  const version = fs.readFileSync(versionPath, 'utf8').trim();
+  if (!version) {
+    throw new Error(`Ironclad version is empty: ${versionPath}`);
+  }
+  return version;
+}
+
+function hashContent(contentDir, files) {
+  const hash = crypto.createHash('sha256');
+  for (const name of files) {
+    hash.update(name).update('\0').update(fs.readFileSync(path.join(contentDir, name))).update('\0');
+  }
+  return hash.digest('hex');
+}
+
+function lstatIfPresent(target) {
+  try {
+    return fs.lstatSync(target);
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      return null;
+    }
+    throw err;
+  }
+}
+
+function assertSafeDirectory(directory) {
+  const stat = lstatIfPresent(directory);
+  if (!stat) {
+    return;
+  }
+  if (stat.isSymbolicLink() || !stat.isDirectory()) {
+    throw new Error(`Expected a real directory at ${directory}; refusing to follow or replace it.`);
+  }
+}
+
+function assertSafeFile(filePath) {
+  const stat = lstatIfPresent(filePath);
+  if (!stat) {
+    return;
+  }
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    throw new Error(`Expected a regular file at ${filePath}; refusing to follow or replace it.`);
+  }
+}
+
+function copyProjectContent(sourceDir, targetDir, files) {
+  const ironcladDir = path.join(targetDir, '.ironclad');
+  const contentDir = path.join(ironcladDir, 'ironclad-content');
+  const versionPath = path.join(contentDir, 'VERSION');
+  assertSafeDirectory(ironcladDir);
+  assertSafeDirectory(contentDir);
+  fs.mkdirSync(contentDir, { recursive: true });
+  for (const name of files) {
+    const destination = path.join(contentDir, name);
+    assertSafeFile(destination);
+    fs.copyFileSync(path.join(sourceDir, name), destination);
+  }
+  assertSafeFile(versionPath);
+  fs.copyFileSync(path.join(path.dirname(sourceDir), 'VERSION'), versionPath);
+  return contentDir;
 }
 
 // Returns { targetDir } on success, or { error } on a malformed/unknown
@@ -118,41 +210,63 @@ function runInit(args) {
     return;
   }
   const targetDir = parsed.targetDir;
-
-  const routingPath = path.join(skillDir(), 'task-routing.md');
-  if (!fs.existsSync(routingPath)) {
-    console.error(`Error: ${routingPath} not found.`);
-    console.error('Run the installer with Claude Code selected first, then re-run `ironclad init`.');
-    process.exitCode = 1;
-    return;
-  }
-
-  // CLAUDE.md is normally committed to the project, so the block must read
-  // the same for every user: the real home directory differs per machine,
-  // but every install puts the skill at the same path under it.
-  const displayPath = ['~', '.claude', 'skills', 'ironclad', 'task-routing.md'].join('/');
-
-  const block = [
-    IRONCLAD_START,
-    '',
-    '## Ironclad',
-    '',
-    'Before changing or reviewing code beyond a routine isolated edit, read',
-    `\`${displayPath}\` (in your home directory) and, in the same turn,`,
-    'every file it selects for the task.',
-    '',
-    IRONCLAD_END,
-  ].join('\n');
-
-  const targetPath = path.join(targetDir, 'CLAUDE.md');
+  const outputFiles = [
+    path.join(targetDir, 'CLAUDE.md'),
+    path.join(targetDir, 'AGENTS.md'),
+    path.join(targetDir, '.github', 'muse-instructions.md'),
+  ];
   try {
-    upsertDemarcatedBlock(targetPath, block);
+    const sourceDir = resolveContentSource();
+    const files = listContentFiles(sourceDir);
+    const version = readContentVersion(sourceDir);
+    const contentHash = hashContent(sourceDir, files);
+    const instructionsPath = '.ironclad/ironclad-content';
+    const block = [
+      IRONCLAD_START,
+      '',
+      '## Ironclad',
+      '',
+      `Ironclad version: ${version}`,
+      `Content SHA-256: ${contentHash}`,
+      '',
+      `Canonical rules are bundled in \`${instructionsPath}/\` with this project.`,
+      `Before non-trivial work, read \`${instructionsPath}/floor.md\` and`,
+      `\`${instructionsPath}/task-routing.md\`, then every selected rule in the same turn.`,
+      '',
+      IRONCLAD_END,
+    ].join('\n');
+
+    assertSafeDirectory(path.join(targetDir, '.ironclad'));
+    assertSafeDirectory(path.join(targetDir, '.ironclad', 'ironclad-content'));
+    assertSafeFile(path.join(targetDir, '.ironclad', 'ironclad-content', 'VERSION'));
+    assertSafeDirectory(path.join(targetDir, '.github'));
+    const updates = outputFiles.map((filePath) => {
+      assertSafeFile(filePath);
+      const existing = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : '';
+      return { filePath, text: renderDemarcatedBlock(existing, block, filePath) };
+    });
+
+    const contentTarget = copyProjectContent(sourceDir, targetDir, files);
+    for (const { filePath, text } of updates) {
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      fs.writeFileSync(filePath, text, 'utf8');
+    }
+    const codeownersExample = path.join(targetDir, '.github', 'CODEOWNERS.ironclad.example');
+    assertSafeFile(codeownersExample);
+    if (!fs.existsSync(codeownersExample)) {
+      fs.writeFileSync(codeownersExample, [
+        '# Optional template: copy to CODEOWNERS and replace the placeholder with the team responsible for review.',
+        '# /path/to/financial/code @your-org/financial-reviewers',
+        '',
+      ].join('\n'), 'utf8');
+    }
+    console.log(`Ironclad v${version} rules (${contentHash}) written to all three project instruction files.`);
+    console.log(`Canonical content copied to ${contentTarget}`);
   } catch (err) {
     console.error(`Error: ${err.message}`);
     process.exitCode = 1;
     return;
   }
-  console.log(`Ironclad block written to ${targetPath}`);
 }
 
 function readVersion() {
@@ -174,10 +288,21 @@ const ALL_PR_LENSES = [
   'edge-case-hunter',
   'verification-gap',
   'ironclad-checklist',
+  'observability',
   'structure',
   'prose',
 ];
 const VALID_PR_FORMATS = ['json', 'markdown', 'both'];
+const REVIEW_SEVERITIES = ['critical', 'high', 'moderate', 'low'];
+const REVIEW_DISPOSITIONS = ['accepted', 'corrected', 'dismissed'];
+const DISMISSAL_REASONS = ['false-positive', 'duplicate', 'out-of-scope', 'mitigated-elsewhere'];
+const REVIEW_TRIGGERS = ['pull_request', 'branch_review', 'uncommitted', 'ci', 'manual'];
+const REVIEW_ROLES = ['author', 'reviewer', 'implementer', 'tester', 'approver', 'other'];
+// Keep legacy names accepted for evidence files created before model-tiers.md.
+const MODEL_TIERS = ['fast', 'low', 'standard', 'strong', 'high', 'top'];
+const REVIEW_HARNESSES = ['claude-code', 'codex', 'copilot-cli', 'other', 'unknown'];
+const HUMAN_APPROVAL_STATES = ['approved', 'rejected', 'pending', 'not-recorded'];
+const EXCEPTION_CODES = ['accepted-risk', 'false-positive', 'out-of-scope', 'mitigated-elsewhere'];
 const DOC_EXTENSIONS = new Set(['.md', '.mdx', '.txt', '.rst', '.adoc']);
 
 function runCmd(cmd, args, cwd) {
@@ -209,6 +334,9 @@ function parsePrReviewArgs(args) {
     outDir: null,
     reportPath: null,
     assemblePath: null,
+    manifestPath: null,
+    contextPath: null,
+    evidencePath: null,
     json: false,
   };
 
@@ -256,6 +384,21 @@ function parsePrReviewArgs(args) {
       if (parsed.error) return { error: parsed.error };
       opts.assemblePath = path.resolve(parsed.value);
       i += parsed.step;
+    } else if (arg === '--manifest' || arg.startsWith('--manifest=')) {
+      const parsed = parseFlagValue(args, i, '--manifest');
+      if (parsed.error) return { error: parsed.error };
+      opts.manifestPath = path.resolve(parsed.value);
+      i += parsed.step;
+    } else if (arg === '--context' || arg.startsWith('--context=')) {
+      const parsed = parseFlagValue(args, i, '--context');
+      if (parsed.error) return { error: parsed.error };
+      opts.contextPath = path.resolve(parsed.value);
+      i += parsed.step;
+    } else if (arg === '--evidence' || arg.startsWith('--evidence=')) {
+      const parsed = parseFlagValue(args, i, '--evidence');
+      if (parsed.error) return { error: parsed.error };
+      opts.evidencePath = path.resolve(parsed.value);
+      i += parsed.step;
     } else if (arg.startsWith('-')) {
       return { error: `Unknown argument: ${arg}` };
     } else if (opts.target === null) {
@@ -285,7 +428,7 @@ function classifyChangedFiles(files) {
   return classes;
 }
 
-function selectApplicableLenses(contentClasses) {
+function selectApplicableLenses(contentClasses, changedFiles = [], diff = '') {
   const hasCode = contentClasses.includes('code');
   const hasDocs = contentClasses.includes('docs');
   const lenses = ['adversarial'];
@@ -294,6 +437,11 @@ function selectApplicableLenses(contentClasses) {
   }
   if (hasDocs) {
     lenses.push('structure', 'prose');
+  }
+  const signalPath = changedFiles.some((file) => /(^|\/)(observability|telemetry|logging|logger|metrics|tracing)(\/|\.|$)/i.test(file));
+  const signalDiff = /\b(?:telemetry|OpenTelemetry|logger\.(?:info|warn|error|debug)|metrics?\.|span\.|traceparent|tracing)\b/i.test(diff);
+  if (signalPath || signalDiff) {
+    lenses.push('observability');
   }
   return lenses;
 }
@@ -312,6 +460,22 @@ function renderAssembledReport(findings, format) {
       if (typeof item[field] !== 'string' || !item[field].trim()) {
         throw new Error(`Finding at index ${idx} is missing required string field "${field}".`);
       }
+    }
+    if (!ALL_PR_LENSES.includes(item.lens)) {
+      throw new Error(`Finding at index ${idx} has invalid lens "${item.lens}".`);
+    }
+    if (!REVIEW_SEVERITIES.includes(item.severity)) {
+      throw new Error(`Finding at index ${idx} has invalid or missing severity.`);
+    }
+    if (!REVIEW_DISPOSITIONS.includes(item.disposition)) {
+      throw new Error(`Finding at index ${idx} has invalid or missing disposition.`);
+    }
+    if (item.disposition === 'dismissed') {
+      if (!DISMISSAL_REASONS.includes(item.dismissal_reason)) {
+        throw new Error(`Finding at index ${idx} must include a valid dismissal_reason.`);
+      }
+    } else if (item.dismissal_reason !== undefined) {
+      throw new Error(`Finding at index ${idx} may only include dismissal_reason when dismissed.`);
     }
   }
 
@@ -347,6 +511,8 @@ function renderAssembledReport(findings, format) {
         lines.push(`- **${item.location}** — ${item.trigger_condition}`);
         lines.push(`  - Guard: \`${item.guard_snippet}\``);
         lines.push(`  - Consequence: ${item.potential_consequence}`);
+        lines.push(`  - Severity: ${item.severity}`);
+        lines.push(`  - Disposition: ${item.disposition}${item.dismissal_reason ? ` (${item.dismissal_reason})` : ''}`);
         if (item.gap_shape) lines.push(`  - Gap shape: ${item.gap_shape}`);
         if (item.consumer) lines.push(`  - Consumer: ${item.consumer}`);
         if (item.kind) lines.push(`  - Kind: ${item.kind}${item.confidence ? ` (${item.confidence})` : ''}`);
@@ -359,6 +525,228 @@ function renderAssembledReport(findings, format) {
     lines.push('## Canonical JSON', '', '```json', JSON.stringify(findings, null, 2), '```', '');
   }
   return lines.join('\n');
+}
+
+function assertOnlyKeys(value, allowed, label) {
+  const unexpected = Object.keys(value).filter((key) => !allowed.includes(key));
+  if (unexpected.length > 0) {
+    throw new Error(`${label} contains unsupported field(s): ${unexpected.join(', ')}.`);
+  }
+}
+
+function isSha256(value) {
+  return typeof value === 'string' && /^[a-f0-9]{64}$/i.test(value);
+}
+
+function validateReviewContext(value, defaultTrigger) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Review context must be a JSON object.');
+  }
+  assertOnlyKeys(value, ['trigger', 'spec_lite', 'participants', 'human_approval', 'exceptions'], 'Review context');
+
+  const trigger = value.trigger === undefined ? defaultTrigger : value.trigger;
+  if (!REVIEW_TRIGGERS.includes(trigger)) {
+    throw new Error(`Invalid review trigger "${trigger}".`);
+  }
+
+  let specLite = null;
+  if (value.spec_lite !== undefined && value.spec_lite !== null) {
+    const spec = value.spec_lite;
+    if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
+      throw new Error('spec_lite must be null or an object.');
+    }
+    assertOnlyKeys(spec, ['sha256'], 'spec_lite');
+    if (!isSha256(spec.sha256)) {
+      throw new Error('spec_lite.sha256 must be a 64-character SHA-256 digest.');
+    }
+    specLite = {
+      sha256: spec.sha256.toLowerCase(),
+    };
+  }
+
+  const participants = value.participants === undefined ? [] : value.participants;
+  if (!Array.isArray(participants) || participants.length > 20) {
+    throw new Error('participants must be an array of at most 20 entries.');
+  }
+  const normalizedParticipants = participants.map((participant, index) => {
+    if (!participant || typeof participant !== 'object' || Array.isArray(participant)) {
+      throw new Error(`Participant at index ${index} must be an object.`);
+    }
+    assertOnlyKeys(participant, ['role', 'tier', 'model', 'harness'], `Participant at index ${index}`);
+    if (!REVIEW_ROLES.includes(participant.role)) {
+      throw new Error(`Participant at index ${index} has an invalid role.`);
+    }
+    if (!MODEL_TIERS.includes(participant.tier)) {
+      throw new Error(`Participant at index ${index} has an invalid model tier.`);
+    }
+    if (participant.model !== undefined && participant.model !== null
+      && (typeof participant.model !== 'string'
+        || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(participant.model))) {
+      throw new Error(`Participant at index ${index} has an invalid model identifier.`);
+    }
+    const harness = participant.harness === undefined ? 'unknown' : participant.harness;
+    if (!REVIEW_HARNESSES.includes(harness)) {
+      throw new Error(`Participant at index ${index} has an invalid harness.`);
+    }
+    return {
+      role: participant.role,
+      tier: participant.tier,
+      model: participant.model || null,
+      harness,
+    };
+  });
+
+  const humanApproval = value.human_approval === undefined ? 'not-recorded' : value.human_approval;
+  if (!HUMAN_APPROVAL_STATES.includes(humanApproval)) {
+    throw new Error(`Invalid human_approval state "${humanApproval}".`);
+  }
+
+  const exceptions = value.exceptions === undefined ? [] : value.exceptions;
+  if (!Array.isArray(exceptions) || exceptions.some((code) => !EXCEPTION_CODES.includes(code))) {
+    throw new Error('exceptions must contain only recognized exception codes.');
+  }
+  if (new Set(exceptions).size !== exceptions.length) {
+    throw new Error('exceptions must not contain duplicate codes.');
+  }
+
+  return {
+    trigger,
+    spec_lite: specLite,
+    participants: normalizedParticipants,
+    human_approval: humanApproval,
+    exceptions,
+  };
+}
+
+function readReviewContext(contextPath, defaultTrigger) {
+  if (!contextPath) {
+    return validateReviewContext({}, defaultTrigger);
+  }
+  const raw = fs.readFileSync(contextPath, 'utf8');
+  return validateReviewContext(JSON.parse(raw), defaultTrigger);
+}
+
+function sourceToTrigger(source) {
+  if (source === 'uncommitted') return 'uncommitted';
+  if (source && source.startsWith('pr:')) return 'pull_request';
+  if (source && (source.startsWith('branch:') || source.startsWith('range:'))) return 'branch_review';
+  return 'manual';
+}
+
+function createReviewManifest(cwd, source, commit) {
+  const rootResult = runCmd('git', ['rev-parse', '--show-toplevel'], cwd);
+  if (rootResult.status !== 0) {
+    throw new Error(`Not inside a git repository: ${rootResult.stderr.trim()}`);
+  }
+  const contentDir = resolveContentSource();
+  const files = listContentFiles(contentDir);
+  return {
+    schema_version: 1,
+    created_at: new Date().toISOString(),
+    ironclad: {
+      version: readContentVersion(contentDir),
+      content_sha256: hashContent(contentDir, files),
+    },
+    repository: {
+      name: path.basename(rootResult.stdout.trim()),
+      commit: commit || null,
+    },
+    trigger: sourceToTrigger(source),
+  };
+}
+
+function validateReviewManifest(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Review manifest must be a JSON object.');
+  }
+  if (value.schema_version !== 1
+    || !value.ironclad
+    || typeof value.ironclad.version !== 'string'
+    || !/^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?$/.test(value.ironclad.version)
+    || !isSha256(value.ironclad.content_sha256)) {
+    throw new Error('Review manifest is missing a valid Ironclad version or content hash.');
+  }
+  if (!value.repository
+    || typeof value.repository.name !== 'string'
+    || !/^[A-Za-z0-9._-]{1,120}$/.test(value.repository.name)
+    || (value.repository.commit !== null
+      && (typeof value.repository.commit !== 'string' || !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/i.test(value.repository.commit)))) {
+    throw new Error('Review manifest is missing a valid repository name or commit.');
+  }
+  if (!REVIEW_TRIGGERS.includes(value.trigger)) {
+    throw new Error('Review manifest has an invalid trigger.');
+  }
+  return {
+    schema_version: 1,
+    created_at: value.created_at,
+    ironclad: {
+      version: value.ironclad.version,
+      content_sha256: value.ironclad.content_sha256.toLowerCase(),
+    },
+    repository: {
+      name: value.repository.name,
+      commit: value.repository.commit,
+    },
+    trigger: value.trigger,
+  };
+}
+
+function createEvidenceRecord(manifest, context, findings, renderedReport, format) {
+  const findingSummaries = findings.map((finding, index) => ({
+    id: `F-${String(index + 1).padStart(3, '0')}`,
+    lens: finding.lens,
+    severity: finding.severity,
+    disposition: finding.disposition,
+    dismissal_reason: finding.dismissal_reason || null,
+  }));
+  const reportHash = crypto.createHash('sha256').update(renderedReport).digest('hex');
+  const recordedAt = new Date().toISOString();
+  const reviewId = crypto.createHash('sha256')
+    .update(JSON.stringify([recordedAt, manifest.repository.commit, reportHash]))
+    .digest('hex');
+  return {
+    schema_version: 1,
+    review_id: reviewId,
+    recorded_at: recordedAt,
+    ironclad: manifest.ironclad,
+    repository: manifest.repository,
+    trigger: context.trigger,
+    spec_lite: context.spec_lite,
+    participants: context.participants,
+    human_approval: context.human_approval,
+    exceptions: context.exceptions,
+    finding_counts: REVIEW_SEVERITIES.reduce((counts, severity) => {
+      counts[severity] = findingSummaries.filter((finding) => finding.severity === severity).length;
+      return counts;
+    }, {}),
+    findings: findingSummaries,
+    report: {
+      sha256: reportHash,
+      format,
+    },
+  };
+}
+
+function writeSafeFile(filePath, contents) {
+  const absolutePath = path.resolve(filePath);
+  fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
+  assertSafeFile(absolutePath);
+  fs.writeFileSync(absolutePath, contents, 'utf8');
+}
+
+function writeDefaultEvidence(cwd, evidence) {
+  const ironcladDir = path.join(cwd, '.ironclad');
+  const reviewsDir = path.join(ironcladDir, 'reviews');
+  assertSafeDirectory(ironcladDir);
+  fs.mkdirSync(ironcladDir, { recursive: true });
+  assertSafeDirectory(reviewsDir);
+  fs.mkdirSync(reviewsDir, { recursive: true });
+  const evidencePath = path.join(reviewsDir, `${evidence.review_id}.json`);
+  if (fs.existsSync(evidencePath)) {
+    throw new Error(`Evidence record already exists at ${evidencePath}; refusing to overwrite it.`);
+  }
+  fs.writeFileSync(evidencePath, JSON.stringify(evidence, null, 2) + '\n', 'utf8');
+  return evidencePath;
 }
 
 function resolveDefaultBase(cwd, explicitBase) {
@@ -377,7 +765,7 @@ function resolveDefaultBase(cwd, explicitBase) {
 function collectGitPrData(opts, cwd) {
   const isGhPr = opts.target && (/^\d+$/.test(opts.target) || /^https?:\/\/[^/]+\/[^/]+\/[^/]+\/pull\/\d+/.test(opts.target));
   if (isGhPr) {
-    const viewRes = runCmd('gh', ['pr', 'view', opts.target, '--json', 'number,title,body,baseRefName,headRefName,commits,files'], cwd);
+    const viewRes = runCmd('gh', ['pr', 'view', opts.target, '--json', 'number,title,body,baseRefName,headRefName,headRefOid,commits,files'], cwd);
     if (viewRes.error || viewRes.status !== 0) {
       return { error: `Failed to fetch PR via gh: ${viewRes.stderr || (viewRes.error && viewRes.error.message) || 'gh CLI unavailable'}` };
     }
@@ -399,6 +787,7 @@ function collectGitPrData(opts, cwd) {
       source: `pr:${pr.number}`,
       base: pr.baseRefName || null,
       head: pr.headRefName || null,
+      commit: pr.headRefOid || null,
       diff: diffRes.stdout,
       changedFiles: (pr.files || []).map((f) => f.path),
       claims,
@@ -419,6 +808,10 @@ function collectGitPrData(opts, cwd) {
       source: `range:${opts.target}`,
       base: opts.target.split('..')[0] || null,
       head: opts.target.split('..').pop() || null,
+      commit: (() => {
+        const headCommit = runCmd('git', ['rev-parse', opts.target.split('..').pop()], cwd);
+        return headCommit.status === 0 ? headCommit.stdout.trim() : null;
+      })(),
       diff: diffRes.stdout,
       changedFiles: namesRes.stdout.split('\n').filter(Boolean),
       claims: `# Commit Messages (${opts.target})\n\n${logRes.stdout.trim() || '_None._'}\n`,
@@ -448,6 +841,7 @@ function collectGitPrData(opts, cwd) {
         source: 'uncommitted',
         base: hasHead ? 'HEAD' : null,
         head: 'working-tree',
+        commit: hasHead ? runCmd('git', ['rev-parse', 'HEAD'], cwd).stdout.trim() : null,
         diff,
         changedFiles: Array.from(changedFiles),
         claims: '# Uncommitted Changes\n\n_No PR description or commit messages._\n',
@@ -472,6 +866,10 @@ function collectGitPrData(opts, cwd) {
     source: `branch:${headRef}`,
     base: baseRef,
     head: headRef,
+    commit: (() => {
+      const headCommit = runCmd('git', ['rev-parse', headRef], cwd);
+      return headCommit.status === 0 ? headCommit.stdout.trim() : null;
+    })(),
     diff: diffRes.stdout,
     changedFiles: namesRes.stdout.split('\n').filter(Boolean),
     claims: `# Branch Changes (${baseRef} -> ${headRef})\n\n${logRes.stdout.trim() || '_None._'}\n`,
@@ -485,16 +883,38 @@ function runPrReview(args) {
     process.exitCode = 1;
     return;
   }
+  if (!opts.assemblePath && (opts.manifestPath || opts.contextPath || opts.evidencePath)) {
+    console.error('Error: --manifest, --context, and --evidence require --assemble.');
+    process.exitCode = 1;
+    return;
+  }
 
   if (opts.assemblePath) {
     try {
       const raw = fs.readFileSync(opts.assemblePath, 'utf8');
       const findings = JSON.parse(raw);
       const rendered = renderAssembledReport(findings, opts.format);
+      const cwd = process.cwd();
+      const manifestRaw = opts.manifestPath
+        ? JSON.parse(fs.readFileSync(opts.manifestPath, 'utf8'))
+        : createReviewManifest(cwd, 'manual', (() => {
+          const result = runCmd('git', ['rev-parse', 'HEAD'], cwd);
+          return result.status === 0 ? result.stdout.trim() : null;
+        })());
+      const manifest = validateReviewManifest(manifestRaw);
+      const context = readReviewContext(opts.contextPath, manifest.trigger);
+      const evidence = createEvidenceRecord(manifest, context, findings, rendered, opts.format);
       if (opts.reportPath) {
-        fs.mkdirSync(path.dirname(opts.reportPath), { recursive: true });
-        fs.writeFileSync(opts.reportPath, rendered, 'utf8');
+        writeSafeFile(opts.reportPath, rendered);
       }
+      let evidencePath;
+      if (opts.evidencePath) {
+        evidencePath = path.resolve(opts.evidencePath);
+        writeSafeFile(evidencePath, JSON.stringify(evidence, null, 2) + '\n');
+      } else {
+        evidencePath = writeDefaultEvidence(cwd, evidence);
+      }
+      console.error(`Evidence JSON written to ${evidencePath}`);
       process.stdout.write(rendered);
     } catch (err) {
       console.error(`Error assembling report: ${err.message}`);
@@ -542,9 +962,10 @@ function runPrReview(args) {
   fs.writeFileSync(filesPath, data.changedFiles.join('\n') + (data.changedFiles.length ? '\n' : ''), 'utf8');
 
   const contentClasses = classifyChangedFiles(data.changedFiles);
-  const selectedLenses = opts.lenses || selectApplicableLenses(contentClasses);
+  const selectedLenses = opts.lenses || selectApplicableLenses(contentClasses, data.changedFiles, data.diff);
 
   const manifest = {
+    ...createReviewManifest(cwd, data.source, data.commit),
     status: 'staged',
     source: data.source,
     base: data.base,
@@ -558,7 +979,7 @@ function runPrReview(args) {
     claimsPath,
     filesPath,
   };
-  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+  writeSafeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 
   if (opts.json) {
     console.log(JSON.stringify(manifest, null, 2));
@@ -575,6 +996,279 @@ function runPrReview(args) {
   }
 }
 
+function parseCheckArgs(args) {
+  const opts = { targetDir: process.cwd(), reportPath: null, format: 'text' };
+  let i = 0;
+  while (i < args.length) {
+    const arg = args[i];
+    if (arg === '--path' || arg.startsWith('--path=')) {
+      const parsed = parseFlagValue(args, i, '--path');
+      if (parsed.error) return { error: parsed.error };
+      opts.targetDir = path.resolve(parsed.value);
+      i += parsed.step;
+    } else if (arg === '--report' || arg.startsWith('--report=')) {
+      const parsed = parseFlagValue(args, i, '--report');
+      if (parsed.error) return { error: parsed.error };
+      opts.reportPath = path.resolve(parsed.value);
+      i += parsed.step;
+    } else if (arg === '--format' || arg.startsWith('--format=')) {
+      const parsed = parseFlagValue(args, i, '--format');
+      if (parsed.error) return { error: parsed.error };
+      if (!['text', 'json', 'sarif'].includes(parsed.value)) {
+        return { error: `Invalid --format "${parsed.value}". Valid: text, json, sarif` };
+      }
+      opts.format = parsed.value;
+      i += parsed.step;
+    } else {
+      return { error: `Unknown argument: ${arg}` };
+    }
+  }
+  if (!fs.existsSync(opts.targetDir) || !fs.statSync(opts.targetDir).isDirectory()) {
+    return { error: `--path is not an existing directory: ${opts.targetDir}` };
+  }
+  return opts;
+}
+
+function checkEvidenceRecord(record, expectedIronclad) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) {
+    throw new Error('Evidence must be a JSON object.');
+  }
+  const keys = [
+    'schema_version', 'review_id', 'recorded_at', 'ironclad', 'repository',
+    'trigger', 'spec_lite', 'participants', 'human_approval', 'exceptions',
+    'finding_counts', 'findings', 'report',
+  ];
+  assertOnlyKeys(record, keys, 'Evidence');
+  if (record.schema_version !== 1
+    || !/^[a-f0-9]{64}$/i.test(record.review_id || '')
+    || Number.isNaN(Date.parse(record.recorded_at))) {
+    throw new Error('Evidence has an invalid schema version, review ID, or timestamp.');
+  }
+  const manifest = validateReviewManifest({
+    schema_version: 1,
+    created_at: record.recorded_at,
+    ironclad: record.ironclad,
+    repository: record.repository,
+    trigger: record.trigger,
+  });
+  if (manifest.ironclad.version !== expectedIronclad.version
+    || manifest.ironclad.content_sha256 !== expectedIronclad.content_sha256) {
+    throw new Error('Evidence rules version/hash does not match the project bundle.');
+  }
+  validateReviewContext({
+    trigger: record.trigger,
+    spec_lite: record.spec_lite,
+    participants: record.participants,
+    human_approval: record.human_approval,
+    exceptions: record.exceptions,
+  }, record.trigger);
+
+  if (!Array.isArray(record.findings)) {
+    throw new Error('Evidence findings must be an array.');
+  }
+  const counts = REVIEW_SEVERITIES.reduce((summary, severity) => {
+    summary[severity] = 0;
+    return summary;
+  }, {});
+  for (const [index, finding] of record.findings.entries()) {
+    if (!finding || typeof finding !== 'object' || Array.isArray(finding)) {
+      throw new Error(`Evidence finding at index ${index} must be an object.`);
+    }
+    assertOnlyKeys(finding, ['id', 'lens', 'severity', 'disposition', 'dismissal_reason'], `Evidence finding ${index}`);
+    if (typeof finding.id !== 'string'
+      || !/^F-\d{3,}$/.test(finding.id)
+      || !ALL_PR_LENSES.includes(finding.lens)
+      || !REVIEW_SEVERITIES.includes(finding.severity)
+      || !REVIEW_DISPOSITIONS.includes(finding.disposition)) {
+      throw new Error(`Evidence finding at index ${index} has an invalid identifier, lens, severity, or disposition.`);
+    }
+    if (finding.disposition === 'dismissed') {
+      if (!DISMISSAL_REASONS.includes(finding.dismissal_reason)) {
+        throw new Error(`Evidence finding at index ${index} is dismissed without a valid reason.`);
+      }
+    } else if (finding.dismissal_reason !== null) {
+      throw new Error(`Evidence finding at index ${index} has an unexpected dismissal reason.`);
+    }
+    counts[finding.severity] += 1;
+  }
+  if (!record.finding_counts || typeof record.finding_counts !== 'object'
+    || REVIEW_SEVERITIES.some((severity) => record.finding_counts[severity] !== counts[severity])
+    || Object.keys(record.finding_counts).length !== REVIEW_SEVERITIES.length) {
+    throw new Error('Evidence finding_counts do not match the findings.');
+  }
+  if (!record.report || typeof record.report !== 'object'
+    || !isSha256(record.report.sha256)
+    || !['json', 'markdown', 'both'].includes(record.report.format)) {
+    throw new Error('Evidence report summary is invalid.');
+  }
+}
+
+function checkProject(targetDir, reportPath) {
+  const diagnostics = [];
+  const addDiagnostic = (ruleId, message, filePath) => {
+    diagnostics.push({
+      ruleId,
+      message,
+      path: filePath ? path.relative(targetDir, filePath).split(path.sep).join('/') : '.',
+    });
+  };
+  const instructionFiles = [
+    path.join(targetDir, 'CLAUDE.md'),
+    path.join(targetDir, 'AGENTS.md'),
+    path.join(targetDir, '.github', 'muse-instructions.md'),
+  ];
+  let sharedBlock = null;
+  let expectedIronclad = null;
+  for (const filePath of instructionFiles) {
+    try {
+      assertSafeFile(filePath);
+      if (!fs.existsSync(filePath)) {
+        addDiagnostic('ironclad/check/instructions-missing', `Missing project instruction file: ${path.basename(filePath)}`, filePath);
+        continue;
+      }
+      const text = fs.readFileSync(filePath, 'utf8');
+      const startCount = countOccurrences(text, IRONCLAD_START);
+      const endCount = countOccurrences(text, IRONCLAD_END);
+      const startIndex = text.indexOf(IRONCLAD_START);
+      const endIndex = text.indexOf(IRONCLAD_END);
+      if (startCount !== 1 || endCount !== 1 || endIndex < startIndex) {
+        addDiagnostic('ironclad/check/instruction-markers', 'Expected exactly one ordered Ironclad marker pair.', filePath);
+        continue;
+      }
+      const block = text.slice(startIndex, endIndex + IRONCLAD_END.length);
+      const versionMatches = Array.from(block.matchAll(/^Ironclad version: ([^\r\n]+)$/gm));
+      const hashMatches = Array.from(block.matchAll(/^Content SHA-256: ([a-f0-9]{64})$/gim));
+      if (versionMatches.length !== 1 || hashMatches.length !== 1
+        || !block.includes('.ironclad/ironclad-content/floor.md')
+        || !block.includes('.ironclad/ironclad-content/task-routing.md')) {
+        addDiagnostic('ironclad/check/instruction-metadata', 'Managed block is missing a valid version, hash, or local guidance pointer.', filePath);
+        continue;
+      }
+      const metadata = {
+        version: versionMatches[0][1].trim(),
+        content_sha256: hashMatches[0][1].toLowerCase(),
+      };
+      if (expectedIronclad
+        && (expectedIronclad.version !== metadata.version
+          || expectedIronclad.content_sha256 !== metadata.content_sha256)) {
+        addDiagnostic('ironclad/check/instruction-divergence', 'Managed instructions disagree on the declared rules version or hash.', filePath);
+      } else {
+        expectedIronclad = metadata;
+      }
+      if (sharedBlock !== null && sharedBlock !== block) {
+        addDiagnostic('ironclad/check/instruction-divergence', 'Managed instruction blocks differ across harnesses.', filePath);
+      } else {
+        sharedBlock = block;
+      }
+    } catch (err) {
+      addDiagnostic('ironclad/check/instruction-file', err.message, filePath);
+    }
+  }
+
+  const contentDir = path.join(targetDir, '.ironclad', 'ironclad-content');
+  try {
+    assertSafeDirectory(path.join(targetDir, '.ironclad'));
+    assertSafeDirectory(contentDir);
+    if (!fs.existsSync(contentDir)) {
+      throw new Error('Missing .ironclad/ironclad-content directory.');
+    }
+    const files = listContentFiles(contentDir);
+    if (!files.includes('floor.md') || !files.includes('task-routing.md')) {
+      throw new Error('Canonical bundle must contain floor.md and task-routing.md.');
+    }
+    const versionFile = path.join(contentDir, 'VERSION');
+    assertSafeFile(versionFile);
+    if (!fs.existsSync(versionFile)) {
+      throw new Error('Canonical bundle is missing VERSION.');
+    }
+    const bundleVersion = fs.readFileSync(versionFile, 'utf8').trim();
+    const bundleHash = hashContent(contentDir, files);
+    if (!expectedIronclad) {
+      addDiagnostic('ironclad/check/instruction-metadata', 'No valid managed instruction block declares the rules identity.');
+    } else {
+      if (bundleVersion !== expectedIronclad.version) {
+        addDiagnostic('ironclad/check/version-mismatch', 'Declared version does not match the bundled VERSION file.', versionFile);
+      }
+      if (bundleHash !== expectedIronclad.content_sha256) {
+        addDiagnostic('ironclad/check/content-hash-mismatch', 'Canonical content differs from the declared SHA-256.', contentDir);
+      }
+    }
+  } catch (err) {
+    addDiagnostic('ironclad/check/content-bundle', err.message, contentDir);
+  }
+
+  if (reportPath) {
+    try {
+      const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+      if (!expectedIronclad) {
+        throw new Error('Cannot validate evidence without a valid project rules identity.');
+      }
+      checkEvidenceRecord(report, expectedIronclad);
+    } catch (err) {
+      addDiagnostic('ironclad/check/evidence', `Invalid evidence report: ${err.message}`, reportPath);
+    }
+  }
+
+  return diagnostics;
+}
+
+function renderCheckOutput(opts, diagnostics) {
+  const passed = diagnostics.length === 0;
+  const result = {
+    status: passed ? 'passed' : 'failed',
+    project: path.basename(opts.targetDir),
+    diagnostics,
+  };
+  if (opts.format === 'json') {
+    return JSON.stringify(result, null, 2) + '\n';
+  }
+  if (opts.format === 'sarif') {
+    const rules = Array.from(new Set(diagnostics.map((item) => item.ruleId))).map((id) => ({
+      id,
+      shortDescription: { text: id.replace('ironclad/check/', 'Ironclad check: ') },
+    }));
+    return JSON.stringify({
+      version: '2.1.0',
+      $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
+      runs: [{
+        tool: { driver: { name: 'Ironclad', rules } },
+        results: diagnostics.map((item) => ({
+          ruleId: item.ruleId,
+          level: 'error',
+          message: { text: item.message },
+          locations: [{
+            physicalLocation: {
+              artifactLocation: { uri: item.path },
+            },
+          }],
+        })),
+      }],
+    }, null, 2) + '\n';
+  }
+  const lines = [`Ironclad check: ${passed ? 'PASS' : 'FAIL'} (${result.project})`];
+  for (const item of diagnostics) {
+    lines.push(`FAIL [${item.ruleId}] ${item.path}: ${item.message}`);
+  }
+  if (passed) {
+    lines.push('Version, content hash, and all three instruction blocks are consistent.');
+  }
+  return lines.join('\n') + '\n';
+}
+
+function runCheck(args) {
+  const opts = parseCheckArgs(args);
+  if (opts.error) {
+    console.error(`Error: ${opts.error}`);
+    process.exitCode = 1;
+    return;
+  }
+  const diagnostics = checkProject(opts.targetDir, opts.reportPath);
+  process.stdout.write(renderCheckOutput(opts, diagnostics));
+  if (diagnostics.length > 0) {
+    process.exitCode = 1;
+  }
+}
+
 function main() {
   const args = process.argv.slice(2);
 
@@ -588,6 +1282,11 @@ function main() {
     return;
   }
 
+  if (args[0] === 'check') {
+    runCheck(args.slice(1));
+    return;
+  }
+
   if (args.includes('--version') || args.includes('--v') || args.includes('-v')) {
     console.log(readVersion());
     return;
@@ -595,9 +1294,9 @@ function main() {
 
   console.log(`Ironclad v${readVersion()}`);
   console.log('');
-  console.log('Run `ironclad init` inside a project to write a short reminder');
-  console.log('into its CLAUDE.md, so Claude Code consults Ironclad on every');
-  console.log('task (use --path <dir> to target a different directory).');
+  console.log('Run `ironclad init` inside a project to generate versioned');
+  console.log('instructions for Claude Code, Codex, and Copilot.');
+  console.log('Use --path <dir> to target a different directory.');
   console.log('Engineering standards are otherwise used through the skill');
   console.log('installed for your harness (Claude Code: /ironclad, GitHub');
   console.log('Copilot and OpenAI Codex: applied automatically from their');

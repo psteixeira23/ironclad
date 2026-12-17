@@ -1,0 +1,32 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const CONTENT = path.join(__dirname, '..', '..', 'content');
+const read = (name) => fs.readFileSync(path.join(CONTENT, name), 'utf8');
+
+const tiers = read('model-tiers.md');
+assert.match(tiers, /fast tier/);
+assert.match(tiers, /strong tier/);
+assert.match(tiers, /human approver distinct/);
+assert.doesNotMatch(tiers, /\b(?:gpt-\d|claude-[\w.-]+|gemini-[\w.-]+)\b/i);
+
+for (const [file, vendorTerms] of [
+  ['sandbox-claude.md', /Claude Code permissions/],
+  ['sandbox-codex.md', /Codex sandbox security/],
+  ['sandbox-copilot.md', /Copilot CLI sandbox/],
+]) {
+  const guidance = read(file);
+  assert.match(guidance, vendorTerms, `${file} should identify its harness-specific controls`);
+  assert.match(guidance, /credential|secret/i, `${file} should address credentials`);
+  assert.match(guidance, /MCP/i, `${file} should address MCP boundaries`);
+}
+
+const routing = read('task-routing.md');
+for (const file of ['model-tiers.md', 'sandbox-claude.md', 'sandbox-codex.md', 'sandbox-copilot.md']) {
+  assert.ok(routing.includes(file), `task-routing.md should route ${file}`);
+}
+
+console.log('content-guidance: model tiers and harness-specific sandbox routes passed');

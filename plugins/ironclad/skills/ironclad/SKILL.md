@@ -1,6 +1,6 @@
 ---
 name: ironclad
-description: "Use for non-trivial, cross-cutting, or risk-sensitive engineering work, including security, migrations, concurrency, operations, mobile, data/ML, shell, infrastructure, and code review. Skip routine isolated edits. Also use when the user invokes /ironclad or specifies an intensity level."
+description: "Use for non-trivial, cross-cutting, or risk-sensitive engineering work, including security, financial and payment flows, migrations, concurrency, operations, mobile, data/ML, shell, infrastructure, and code review. Skip routine isolated edits. Also use when the user invokes /ironclad or specifies an intensity level."
 ---
 
 # Ironclad

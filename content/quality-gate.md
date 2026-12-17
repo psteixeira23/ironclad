@@ -4,24 +4,31 @@ When a project defines an automatic quality gate, its required checks run before
 
 ## Choose checks for the artifact
 
-For executable code, run the narrowest relevant build or type check and behavior tests, then the repository's required gate. Add static analysis where it catches a concrete risk. A compiler or linter is useful evidence, not proof of correct behavior or security.
+Run the narrowest project-native build/type check and behavior tests, then the
+required repository gate. Use manifests and CI to choose commands; a compiler
+or linter is evidence, not proof of behavior or security. If a suitable check
+is unavailable, state the limit rather than inventing a command or claiming an
+unrun gate passed.
 
-| Ecosystem or artifact | Native checks to consider |
-|---|---|
-| Java, Kotlin, Scala | Project build/compiler and test task; existing static analyzers |
-| Go | `go test`, `go vet`, and `go test -race` for concurrent code |
-| Rust | `cargo test`, `cargo clippy`, and checks for unsafe code where relevant |
-| C and C++ | Project build/tests, compiler warnings, sanitizers or fuzz tests for risky parsers and memory boundaries |
-| C# and F# | `dotnet build`/`dotnet test` and configured analyzers |
-| Swift | `swift build`/`swift test` and configured SwiftLint or compiler warnings |
-| TypeScript and JavaScript | Project build/typecheck and tests; ESLint or the configured linter for untyped JavaScript |
-| Python | Project tests and configured type/lint tools such as Pyright, mypy, or Ruff |
-| Ruby and PHP | Project tests and configured analyzers such as RuboCop, Sorbet, PHPStan, or Psalm |
-| Shell and CLI scripts | ShellCheck, syntax checks, and tests with stubbed commands and failure cases |
-| Infrastructure and configuration | Native format/validate/plan checks, schema validation, and policy checks; never apply/deploy as a test |
-| Data pipelines and notebooks | Schema and data-quality checks, deterministic fixtures, and a clean execution path where practical |
+### Financial changes
 
-This list is representative, not exhaustive. For an unlisted language, use its installed compiler, type checker, interpreter, formatter, linter, test runner, or validator that the repository already adopts. If no suitable tool is available, state the limit and use the strongest safe check available; do not invent a command or claim an unrun gate passed.
+For code that moves or records money, test exact arithmetic and rounding,
+civil-date cutoffs and month-end recurrence, invalid state transitions,
+retry/idempotency behavior, and ledger conservation. Test concurrent debits
+against the real persistence boundary when one exists. For payment telemetry,
+run synthetic leak canaries across logs, spans, metric attributes, audit records,
+and error responses; assert bounded labels and durable audit separately from
+telemetry export.
+
+For other languages and artifacts, use the repository's configured compiler,
+test runner, linter, analyzer, or native format/validation tool. Do not install
+a new tool because it appears in an example or table.
+
+For JavaScript and TypeScript payment code, run the repository's checked-in
+Semgrep rules at `checks/semgrep/rules.yml` and its annotated fixtures when the
+project has Semgrep available. The rules are narrow syntactic checks with known
+blind spots; run provider-specific webhook signature tests and do not treat a clean
+scan as proof that secrets cannot reach telemetry.
 
 ## Where the gate runs
 

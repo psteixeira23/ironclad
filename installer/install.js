@@ -130,11 +130,10 @@ function installClaude() {
   writeClaudeSkillFiles(skillDir);
 
   log(`Claude Code skill installed at ${skillDir}`);
-  log('Run `ironclad init` inside each project where Ironclad should apply,');
-  log('to write a reminder into its CLAUDE.md (automatic skill invocation');
-  log('is probabilistic, this makes consulting it deterministic).');
+  log('Run `ironclad init` inside each project where Ironclad should apply');
+  log('to generate versioned project rules for Claude Code, Codex, and Copilot.');
   summary.push(`Claude Code: skill installed at ${skillDir} (invoke with /ironclad)`);
-  summary.push('Claude Code: run `ironclad init` inside each project to load it deterministically');
+  summary.push('Project setup: run `ironclad init` to generate versioned rules for all three harnesses');
 }
 
 // Every prompt in this installer shares one line reader, created once in
@@ -473,6 +472,19 @@ function installCodexSkill(skillState) {
     nextFiles[name] = sourceHash;
   }
 
+  if (previous) {
+    for (const [name, installedHash] of Object.entries(previous.files)) {
+      if (sourceNames.has(name)) continue;
+      const stalePath = path.join(skillDir, name);
+      const currentHash = sha256IfFile(stalePath);
+      if (currentHash === installedHash) {
+        fs.unlinkSync(stalePath);
+      } else if (currentHash !== null) {
+        preserved.push(name);
+      }
+    }
+  }
+
   assertNoCodexManagedSymlinks(skillDir, manifestPath, sourceFiles);
   fs.writeFileSync(manifestPath, `${JSON.stringify({ version: 1, files: nextFiles }, null, 2)}\n`, 'utf8');
   log(`OpenAI Codex skill installed at ${skillDir}`);
@@ -520,10 +532,270 @@ function preflightCodexSkillInstall() {
   return readCodexSkillState();
 }
 
+function parseInstallerArgs(args) {
+  const opts = { harnesses: null, yes: false, dryRun: false, uninstall: false };
+  let i = 0;
+  while (i < args.length) {
+    const arg = args[i];
+    if (arg === '--yes') {
+      opts.yes = true;
+      i += 1;
+    } else if (arg === '--dry-run') {
+      opts.dryRun = true;
+      i += 1;
+    } else if (arg === '--uninstall') {
+      opts.uninstall = true;
+      i += 1;
+    } else if (arg === '--harness' || arg.startsWith('--harness=')) {
+      const parsed = arg === '--harness' ? args[i + 1] : arg.slice('--harness='.length);
+      if (!parsed || parsed.startsWith('--')) return { error: '--harness requires claude, copilot, codex, or all.' };
+      const names = parsed.toLowerCase().split(',').map((name) => name.trim()).filter(Boolean);
+      const allowed = new Set(['claude', 'copilot', 'copilot-cli', 'codex', 'all']);
+      if (names.length === 0 || names.some((name) => !allowed.has(name))) {
+        return { error: `Invalid --harness value "${parsed}". Use claude, copilot, codex, or all.` };
+      }
+      if (names.includes('all') && names.length !== 1) return { error: '--harness all cannot be combined with another harness.' };
+      opts.harnesses = names.includes('all') ? ['claude', 'copilot', 'codex'] : [...new Set(names.map((name) => name === 'copilot-cli' ? 'copilot' : name))];
+      i += arg === '--harness' ? 2 : 1;
+    } else {
+      return { error: `Unknown argument: ${arg}` };
+    }
+  }
+  if ((opts.yes || opts.dryRun) && !opts.uninstall && !opts.harnesses) {
+    return { error: '--yes and --dry-run require an explicit --harness selection.' };
+  }
+  if (opts.uninstall && opts.harnesses) return { error: '--uninstall cannot be combined with --harness.' };
+  return opts;
+}
+
+function getGlobalInstallStatePath() {
+  return path.join(IRONCLAD_HOME, 'install-state.json');
+}
+
+function allowedManagedPath(filePath) {
+  const home = path.resolve(os.homedir());
+  const target = path.resolve(filePath);
+  const relative = path.relative(home, target);
+  if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return false;
+  const normalized = relative.split(path.sep).join('/');
+  if (/^\.ironclad\/(?:VERSION|install-state\.json|content\/[^/]+\.md)$/.test(normalized)) return true;
+  if (/^\.claude\/skills\/ironclad\/(?:SKILL\.md|[^/]+\.md)$/.test(normalized)) return true;
+  if (/^\.agents\/skills\/ironclad\/(?:SKILL\.md|[^/]+\.md|\.ironclad-install-manifest\.json)$/.test(normalized)) return true;
+  if (normalized === '.claude/CLAUDE.md' || normalized === '.copilot/copilot-instructions.md'
+    || normalized === '.codex/AGENTS.md' || normalized === '.zshrc' || normalized === '.bashrc'
+    || normalized === '.local/bin/ironclad') return true;
+  const localAppData = process.env.LOCALAPPDATA ? path.resolve(process.env.LOCALAPPDATA) : '';
+  if (process.platform === 'win32' && localAppData
+    && target.startsWith(`${localAppData}${path.sep}Ironclad${path.sep}bin${path.sep}`)
+    && ['ironclad.js', 'ironclad.cmd'].includes(path.basename(target))) return true;
+  return false;
+}
+
+function assertNoSymlinkComponents(filePath) {
+  if (!allowedManagedPath(filePath)) throw new Error(`Refusing to manage an unexpected path: ${filePath}`);
+  const home = path.resolve(os.homedir());
+  const target = path.resolve(filePath);
+  const relative = path.relative(home, target);
+  let current = home;
+  for (const part of relative.split(path.sep)) {
+    current = path.join(current, part);
+    const stat = lstatIfExists(current);
+    if (stat?.isSymbolicLink()) throw new Error(`Refusing to manage a path through a symbolic link: ${current}`);
+    if (current !== target && stat && !stat.isDirectory()) throw new Error(`Expected a directory at ${current}`);
+  }
+}
+
+function readInstallState() {
+  const statePath = getGlobalInstallStatePath();
+  assertNoSymlinkComponents(statePath);
+  if (!fs.existsSync(statePath)) return null;
+  let state;
+  try {
+    state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+  } catch (err) {
+    throw new Error(`Refusing to continue with an invalid install state at ${statePath}`);
+  }
+  if (!state || state.version !== 1 || !state.files || typeof state.files !== 'object' || Array.isArray(state.files)) {
+    throw new Error(`Refusing to continue with an unsupported install state at ${statePath}`);
+  }
+  for (const [filePath, entry] of Object.entries(state.files)) {
+    assertNoSymlinkComponents(filePath);
+    if (!entry || typeof entry !== 'object'
+      || (entry.original_base64 !== null && typeof entry.original_base64 !== 'string')
+      || (entry.installed_sha256 !== null && !/^[a-f0-9]{64}$/i.test(entry.installed_sha256))
+      || (entry.mode !== null && !Number.isInteger(entry.mode))) {
+      throw new Error(`Refusing to continue with invalid ownership metadata for ${filePath}`);
+    }
+    if (entry.original_base64 !== null && !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(entry.original_base64)) {
+      throw new Error(`Refusing to continue with invalid backup data for ${filePath}`);
+    }
+  }
+  return state;
+}
+
+function installTargets(selection, previousState) {
+  const targets = new Set(previousState ? Object.keys(previousState.files) : []);
+  const contentNames = fs.readdirSync(CONTENT_SRC).filter((name) => name.endsWith('.md'));
+  for (const name of contentNames) targets.add(path.join(CONTENT_DEST, name));
+  targets.add(path.join(IRONCLAD_HOME, 'VERSION'));
+
+  if (process.platform === 'win32') {
+    const binDir = path.join(process.env.LOCALAPPDATA || os.homedir(), 'Ironclad', 'bin');
+    targets.add(path.join(binDir, 'ironclad.js'));
+    targets.add(path.join(binDir, 'ironclad.cmd'));
+  } else {
+    targets.add(path.join(os.homedir(), '.local', 'bin', 'ironclad'));
+    targets.add(shellRcPath());
+  }
+  if (selection.claude) {
+    const skillDir = path.join(os.homedir(), '.claude', 'skills', 'ironclad');
+    targets.add(path.join(skillDir, 'SKILL.md'));
+    for (const name of contentNames) targets.add(path.join(skillDir, name));
+    targets.add(globalClaudeMdPath());
+  }
+  if (selection.copilot) targets.add(getCopilotInstructionsPath());
+  if (selection.codex) {
+    const skillDir = path.join(os.homedir(), '.agents', 'skills', 'ironclad');
+    targets.add(path.join(skillDir, 'SKILL.md'));
+    targets.add(path.join(skillDir, '.ironclad-install-manifest.json'));
+    for (const name of contentNames) targets.add(path.join(skillDir, name));
+    targets.add(path.join(os.homedir(), '.codex', 'AGENTS.md'));
+  }
+  targets.delete(getGlobalInstallStatePath());
+  for (const filePath of targets) assertNoSymlinkComponents(filePath);
+  return [...targets];
+}
+
+function captureInstallState(targets, previousState) {
+  const files = { ...(previousState?.files || {}) };
+  for (const filePath of targets) {
+    if (files[filePath]) continue;
+    const stat = lstatIfExists(filePath);
+    if (stat && !stat.isFile()) throw new Error(`Refusing to back up a non-file install target: ${filePath}`);
+    files[filePath] = stat
+      ? { original_base64: fs.readFileSync(filePath).toString('base64'), mode: stat.mode & 0o777, installed_sha256: null }
+      : { original_base64: null, mode: null, installed_sha256: null };
+  }
+  return { version: 1, created_at: previousState?.created_at || new Date().toISOString(), files };
+}
+
+function sha256IfFile(filePath) {
+  const stat = lstatIfExists(filePath);
+  if (!stat) return null;
+  // Distinguish absence from a path that changed into a symlink or another
+  // object. Uninstall may remove/restore only the exact installed file.
+  if (stat.isSymbolicLink() || !stat.isFile()) return 'not-a-regular-file';
+  return sha256File(filePath);
+}
+
+function removeObsoleteRules(state, selection) {
+  if (!state) return;
+  const sourceNames = new Set(fs.readdirSync(CONTENT_SRC).filter((name) => name.endsWith('.md')));
+  const currentClaudeNames = selection.claude ? sourceNames : new Set();
+  for (const [filePath, entry] of Object.entries(state.files)) {
+    const isCanonicalRule = path.dirname(filePath) === CONTENT_DEST && path.extname(filePath) === '.md';
+    const claudeSkillDir = path.join(os.homedir(), '.claude', 'skills', 'ironclad');
+    const isClaudeRule = selection.claude && path.dirname(filePath) === claudeSkillDir
+      && path.extname(filePath) === '.md' && path.basename(filePath) !== 'SKILL.md';
+    if (!(isCanonicalRule || isClaudeRule)) continue;
+    const currentNames = isCanonicalRule ? sourceNames : currentClaudeNames;
+    if (currentNames.has(path.basename(filePath))) continue;
+    const currentHash = sha256IfFile(filePath);
+    if (currentHash && entry.installed_sha256 === currentHash) {
+      fs.unlinkSync(filePath);
+      entry.installed_sha256 = null;
+    }
+  }
+}
+
+function writeInstallState(state, targets, beforeHashes, isFirstInstall) {
+  for (const filePath of new Set([...targets, ...Object.keys(state.files)])) {
+    if (!state.files[filePath]) continue;
+    const currentHash = sha256IfFile(filePath);
+    if (isFirstInstall || currentHash !== beforeHashes[filePath]) {
+      state.files[filePath].installed_sha256 = currentHash;
+    }
+  }
+  const statePath = getGlobalInstallStatePath();
+  fs.mkdirSync(path.dirname(statePath), { recursive: true });
+  assertNoSymlinkComponents(statePath);
+  const tempPath = `${statePath}.tmp-${process.pid}-${crypto.randomBytes(8).toString('hex')}`;
+  fs.writeFileSync(tempPath, `${JSON.stringify(state, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+  fs.chmodSync(tempPath, 0o600);
+  fs.renameSync(tempPath, statePath);
+}
+
+function listUninstallActions(state) {
+  return Object.entries(state.files).map(([filePath, entry]) => {
+    assertNoSymlinkComponents(filePath);
+    const current = sha256IfFile(filePath);
+    return { filePath, entry, current, safe: current === entry.installed_sha256 };
+  });
+}
+
+function removeEmptyParents(startDir) {
+  const home = path.resolve(os.homedir());
+  let current = path.resolve(startDir);
+  while (current !== home && current.startsWith(`${home}${path.sep}`)) {
+    try {
+      fs.rmdirSync(current);
+      current = path.dirname(current);
+    } catch (err) {
+      if (['ENOTEMPTY', 'EEXIST', 'ENOENT'].includes(err.code)) return;
+      throw err;
+    }
+  }
+}
+
+function uninstall(state, dryRun) {
+  const actions = listUninstallActions(state);
+  for (const action of actions) {
+    if (!action.safe) {
+      log(`Preserved locally changed file: ${action.filePath}`);
+      continue;
+    }
+    if (dryRun) {
+      log(`${action.entry.original_base64 === null ? 'Would remove' : 'Would restore'}: ${action.filePath}`);
+      continue;
+    }
+    if (action.entry.original_base64 === null) {
+      if (lstatIfExists(action.filePath)) fs.unlinkSync(action.filePath);
+    } else {
+      fs.mkdirSync(path.dirname(action.filePath), { recursive: true });
+      assertNoSymlinkComponents(action.filePath);
+      fs.writeFileSync(action.filePath, Buffer.from(action.entry.original_base64, 'base64'), {
+        mode: action.entry.mode || 0o600,
+      });
+      if (action.entry.mode !== null) fs.chmodSync(action.filePath, action.entry.mode);
+    }
+  }
+  if (dryRun) return;
+  const statePath = getGlobalInstallStatePath();
+  fs.unlinkSync(statePath);
+  for (const action of actions) removeEmptyParents(path.dirname(action.filePath));
+  removeEmptyParents(path.dirname(statePath));
+  log('Uninstall complete. Files changed since installation were preserved.');
+}
+
+function renderInstallDryRun(selection) {
+  const state = readInstallState();
+  const targets = installTargets(selection, state);
+  log('Dry run. No files were changed. Planned managed paths:');
+  for (const filePath of targets) log(`- ${filePath}`);
+}
+
 async function main() {
   console.log(readBanner());
   log('Engineering standards for AI coding agents');
   log('');
+
+  const opts = parseInstallerArgs(process.argv.slice(2));
+  if (opts.error) {
+    console.error(`Error: ${opts.error}`);
+    console.error('Usage: node install.js [--harness claude,copilot,codex|all] [--yes] [--dry-run] [--uninstall]');
+    process.exitCode = 1;
+    return;
+  }
 
   // One line reader for every prompt this run asks, closed once at the
   // end (see createLineReader's comment for why this isn't a plain
@@ -531,23 +803,67 @@ async function main() {
   // through rl.question()).
   const prompter = createLineReader();
   try {
-    const answer = await promptHarnesses(prompter);
-    if (answer === null) {
-      log('');
-      log('No input received (stdin closed before an answer). Nothing installed.');
-      process.exitCode = 1;
+    if (opts.uninstall) {
+      const state = readInstallState();
+      if (!state) {
+        console.error('No Ironclad install-state manifest exists. Reinstall this version before using its safe uninstaller.');
+        process.exitCode = 1;
+        return;
+      }
+      if (opts.dryRun) {
+        log('Uninstall dry run. No files were changed.');
+        for (const action of listUninstallActions(state)) {
+          log(`${action.safe ? (action.entry.original_base64 === null ? 'Would remove' : 'Would restore') : 'Would preserve'}: ${action.filePath}`);
+        }
+        return;
+      }
+      let answer = 'n';
+      if (!opts.yes) {
+        answer = await askQuestion(prompter, 'Restore files captured by this install and remove unchanged Ironclad files? [y/N] ');
+      }
+      if (opts.yes || (answer !== null && /^y/i.test(answer))) {
+        uninstall(state, false);
+      } else {
+        log('Uninstall cancelled.');
+      }
       return;
     }
-    const selection = parseSelection(answer);
 
-    if (selection.unknown.length > 0) {
-      log('');
-      log(`Warning: ignoring unrecognized entry: ${selection.unknown.join(', ')}`);
+    let selection;
+    if (opts.harnesses) {
+      selection = {
+        claude: opts.harnesses.includes('claude'),
+        copilot: opts.harnesses.includes('copilot'),
+        codex: opts.harnesses.includes('codex'),
+        unknown: [],
+      };
+    } else {
+      const answer = await promptHarnesses(prompter);
+      if (answer === null) {
+        log('No input received (stdin closed before an answer). Nothing installed.');
+        process.exitCode = 1;
+        return;
+      }
+      selection = parseSelection(answer);
+    }
+
+    for (const token of selection.unknown) {
+      log(`Warning: unrecognized entry: ${token}`);
+    }
+
+    if (opts.dryRun) {
+      renderInstallDryRun(selection);
+      return;
     }
 
     // Fail before touching shared content or the CLI if Codex owns a
     // directory that this installer cannot safely update.
     const codexSkillState = selection.codex ? preflightCodexSkillInstall() : null;
+    const previousState = readInstallState();
+    const targets = installTargets(selection, previousState);
+    const installState = captureInstallState(targets, previousState);
+    const beforeHashes = Object.fromEntries(targets.map((filePath) => [filePath, sha256IfFile(filePath)]));
+    removeObsoleteRules(previousState, selection);
 
     installCanonicalContent();
     const binInfo = installBinCommand();
@@ -557,8 +873,8 @@ async function main() {
     if (selection.codex) installCodex(codexSkillState);
 
     if (selection.claude) {
-      const blockAnswer = await promptGlobalBlock(prompter);
-      if (blockAnswer === null || !/^n/i.test(blockAnswer)) {
+      const blockAnswer = opts.yes ? '' : await promptGlobalBlock(prompter);
+      if (opts.yes || blockAnswer === null || !/^n/i.test(blockAnswer)) {
         installGlobalBlock();
       } else {
         log('Skipped the global CLAUDE.md floor.');
@@ -566,7 +882,7 @@ async function main() {
       }
     }
 
-    if (process.platform !== 'win32' && binInfo && !binInfo.onPath) {
+    if (!opts.yes && process.platform !== 'win32' && binInfo && !binInfo.onPath) {
       const pathAnswer = await promptPath(prompter, binInfo.binDir);
       if (pathAnswer !== null && /^y/i.test(pathAnswer)) {
         appendPathToRc(binInfo.binDir);
@@ -575,6 +891,15 @@ async function main() {
         log(`the "ironclad" command: echo 'export PATH="${binInfo.binDir}:$PATH"' >> ~/.zshrc`);
         summary.push('PATH: skipped');
       }
+    } else if (opts.yes && process.platform !== 'win32' && binInfo && !binInfo.onPath) {
+      log(`Skipped PATH modification in non-interactive mode. Add ${binInfo.binDir} manually if needed.`);
+      summary.push('PATH: skipped (non-interactive mode)');
+    }
+
+    writeInstallState(installState, targets, beforeHashes, !previousState);
+    summary.push(`Install state and local restore backup: ${getGlobalInstallStatePath()}`);
+    if (!previousState) {
+      summary.push('Uninstall restores the state captured by this install; older installer runs have no earlier backup.');
     }
 
     log('');
@@ -592,7 +917,7 @@ async function main() {
       log('installer again and pick a harness to install its adapter.');
     }
     log('');
-    log('Re-run this installer at any time to refresh content or add another harness.');
+    log('Re-run this installer at any time to refresh content or add another harness. Use --uninstall to restore this install.');
   } finally {
     prompter.rl.close();
   }

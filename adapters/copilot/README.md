@@ -23,6 +23,9 @@ instructions file untouched.
   instructions, or `AGENTS.md` there.
 - The personal instructions file is always-on context. It does not
   provide Claude Code's argument-driven `/ironclad <topic>` invocation.
+- For a project-specific, portable rule bundle independent of a personal
+  `~/.ironclad` path, run `ironclad init`; it generates the project
+  `CLAUDE.md`, `AGENTS.md`, and `.github/muse-instructions.md`.
 
 ## Where to check for updates
 

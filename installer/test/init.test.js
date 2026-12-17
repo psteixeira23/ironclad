@@ -6,6 +6,7 @@
 // as smoke.test.js.
 
 const assert = require('node:assert');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -133,5 +134,107 @@ function argParsingCases() {
   console.log('init argument-parsing cases passed');
 }
 
+function contentHash(contentDir) {
+  const hash = crypto.createHash('sha256');
+  const files = fs.readdirSync(contentDir)
+    .filter((name) => name.endsWith('.md'))
+    .sort();
+  for (const name of files) {
+    hash.update(name).update('\0').update(fs.readFileSync(path.join(contentDir, name))).update('\0');
+  }
+  return hash.digest('hex');
+}
+
+function projectBundleCases() {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-init-home-'));
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-init-project-'));
+  const generatedFiles = [
+    path.join(project, 'CLAUDE.md'),
+    path.join(project, 'AGENTS.md'),
+    path.join(project, '.github', 'muse-instructions.md'),
+  ];
+
+  try {
+    fs.mkdirSync(path.dirname(generatedFiles[2]), { recursive: true });
+    fs.writeFileSync(generatedFiles[0], 'Project-specific Claude notes.\n', 'utf8');
+    fs.writeFileSync(generatedFiles[1], 'Project-specific agent notes.\n', 'utf8');
+    fs.writeFileSync(generatedFiles[2], 'Project-specific Copilot notes.\n', 'utf8');
+
+    const result = runInit(home, ['--path', project]);
+    assert.strictEqual(result.status, 0, result.stderr || 'init should work without a user installation');
+    assert.ok(!fs.existsSync(path.join(home, '.ironclad')), 'init should use repository content without installing globally');
+
+    const codeownersExample = path.join(project, '.github', 'CODEOWNERS.ironclad.example');
+    assert.ok(fs.existsSync(codeownersExample), 'init should offer an optional CODEOWNERS example');
+    assert.match(fs.readFileSync(codeownersExample, 'utf8'), /Optional template/);
+    fs.writeFileSync(codeownersExample, '# project-owned CODEOWNERS guidance\n', 'utf8');
+
+    const version = fs.readFileSync(path.join(REPO_ROOT, 'VERSION'), 'utf8').trim();
+    const sourceContent = path.join(REPO_ROOT, 'content');
+    const bundledContent = path.join(project, '.ironclad', 'ironclad-content');
+    const hash = contentHash(sourceContent);
+    assert.strictEqual(
+      fs.readFileSync(path.join(bundledContent, 'VERSION'), 'utf8'),
+      fs.readFileSync(path.join(REPO_ROOT, 'VERSION'), 'utf8'),
+      'project bundle must pin the source version'
+    );
+    const bundledFiles = fs.readdirSync(bundledContent).filter((name) => name.endsWith('.md')).sort();
+    const sourceFiles = fs.readdirSync(sourceContent).filter((name) => name.endsWith('.md')).sort();
+    assert.deepStrictEqual(bundledFiles, sourceFiles, 'project rule bundle must include all canonical Markdown files');
+    for (const name of sourceFiles) {
+      assert.deepStrictEqual(
+        fs.readFileSync(path.join(bundledContent, name)),
+        fs.readFileSync(path.join(sourceContent, name)),
+        `${name}: project copy must match canonical content`
+      );
+    }
+
+    for (const target of generatedFiles) {
+      const text = fs.readFileSync(target, 'utf8');
+      assert.match(text, /Project-specific .* notes\./, `${path.basename(target)} must preserve user text`);
+      assert.ok(text.includes(`Ironclad version: ${version}`), `${target} must declare the source version`);
+      assert.ok(text.includes(`Content SHA-256: ${hash}`), `${target} must declare the content hash`);
+      assert.ok(text.includes('.ironclad/ironclad-content/task-routing.md'));
+    }
+
+    const firstRun = generatedFiles.map((target) => fs.readFileSync(target, 'utf8'));
+    const resultAgain = runInit(home, ['--path', project]);
+    assert.strictEqual(resultAgain.status, 0, resultAgain.stderr);
+    assert.deepStrictEqual(
+      generatedFiles.map((target) => fs.readFileSync(target, 'utf8')),
+      firstRun,
+      're-running init without source changes must produce no instruction-file diff'
+    );
+    assert.strictEqual(fs.readFileSync(codeownersExample, 'utf8'), '# project-owned CODEOWNERS guidance\n', 're-init must preserve a project-owned governance example');
+
+    const blockedProject = path.join(project, 'blocked');
+    const blockedFiles = [
+      path.join(blockedProject, 'CLAUDE.md'),
+      path.join(blockedProject, 'AGENTS.md'),
+      path.join(blockedProject, '.github', 'muse-instructions.md'),
+    ];
+    fs.mkdirSync(path.dirname(blockedFiles[2]), { recursive: true });
+    const userText = [
+      'Preserve this Claude file.\n',
+      '<!-- IRONCLAD START -->\nuser-owned text without an end marker.\n',
+      'Preserve this Copilot file.\n',
+    ];
+    blockedFiles.forEach((filePath, index) => fs.writeFileSync(filePath, userText[index], 'utf8'));
+    const blockedResult = runInit(home, ['--path', blockedProject]);
+    assert.notStrictEqual(blockedResult.status, 0, 'unbalanced markers must reject the entire init');
+    assert.deepStrictEqual(
+      blockedFiles.map((filePath) => fs.readFileSync(filePath, 'utf8')),
+      userText,
+      'no instruction file may change when any generated block has unbalanced markers'
+    );
+    assert.ok(!fs.existsSync(path.join(blockedProject, '.ironclad')));
+    console.log('init project bundle cases passed: version/hash, local content, idempotency, marker safety');
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+    fs.rmSync(project, { recursive: true, force: true });
+  }
+}
+
 markerCases();
 argParsingCases();
+projectBundleCases();
