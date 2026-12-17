@@ -825,7 +825,7 @@ function writeJournal(paths) {
   const journal = { version: 1, home: path.resolve(os.homedir()), files: snapshotPaths(paths) };
   const temp = `${INSTALL_JOURNAL}.tmp-${process.pid}`;
   fs.writeFileSync(temp, `${JSON.stringify(journal, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
-  const descriptor = fs.openSync(temp, 'r');
+  const descriptor = fs.openSync(temp, 'r+');
   try { fs.fsyncSync(descriptor); } finally { fs.closeSync(descriptor); }
   fs.renameSync(temp, INSTALL_JOURNAL);
   try {
