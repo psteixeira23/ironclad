@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { readText } = require('./test-utils');
 
 const ROOT = path.join(__dirname, '..', '..');
 const BIN = path.join(ROOT, 'bin', 'ironclad');
@@ -53,7 +54,7 @@ try {
   assert.match(dirtyManifest.created_at, /^\d{4}-\d\d-\d\dT/);
   assert.strictEqual(dirtyManifest.repository.name, 'repo');
   assert.match(dirtyManifest.repository.commit, /^[a-f0-9]{40}$/);
-  const dirtyDiff = fs.readFileSync(dirtyManifest.diffPath, 'utf8');
+  const dirtyDiff = readText(dirtyManifest.diffPath);
   assert.ok(dirtyDiff.includes('function greet(name)'), 'diff.patch must include modified file');
   assert.ok(dirtyDiff.includes('module.exports = 42;'), 'diff.patch must include untracked file');
   assert.ok(fs.existsSync(dirtyManifest.claimsPath), 'claims.md must be staged separately');
@@ -78,9 +79,9 @@ try {
   assert.deepStrictEqual(branchManifest.lenses, ['edge-case-hunter', 'verification-gap']);
   assert.strictEqual(branchManifest.outputFormat, 'markdown');
   assert.strictEqual(branchManifest.reportPath, path.join(tmpRoot, 'report.md'));
-  const branchClaims = fs.readFileSync(branchManifest.claimsPath, 'utf8');
+  const branchClaims = readText(branchManifest.claimsPath);
   assert.ok(branchClaims.includes('feat: accept name in greet'), 'claims.md must include commit message');
-  const branchDiff = fs.readFileSync(branchManifest.diffPath, 'utf8');
+  const branchDiff = readText(branchManifest.diffPath);
   assert.ok(!branchDiff.includes('feat: accept name in greet'), 'diff.patch must not include commit messages');
 
   // 4. Invalid lens or format fails cleanly
@@ -167,14 +168,14 @@ try {
     '--report', assembledReportPath,
   ], repoDir);
   assert.strictEqual(assembleRes.status, 0, assembleRes.stderr);
-  const reportText = fs.readFileSync(assembledReportPath, 'utf8');
+  const reportText = readText(assembledReportPath);
   assert.ok(reportText.includes('## Cross-lens overlap'), 'report must highlight cross-lens overlap');
   assert.ok(reportText.includes('`app.js:1` flagged by: adversarial, edge-case-hunter'));
   assert.ok(reportText.includes('## Lens: adversarial (1)'));
   assert.ok(reportText.includes('## Canonical JSON'));
   assert.match(reportText, /Severity: high/);
   assert.match(reportText, /Disposition: dismissed \(false-positive\)/);
-  const evidence = JSON.parse(fs.readFileSync(evidencePath, 'utf8'));
+  const evidence = JSON.parse(readText(evidencePath));
   assert.strictEqual(evidence.schema_version, 1);
   assert.match(evidence.review_id, /^[a-f0-9]{64}$/);
   assert.deepStrictEqual(evidence.ironclad, dirtyManifest.ironclad);

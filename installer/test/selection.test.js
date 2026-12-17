@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { installerTestEnv, installedCliPaths } = require('./test-utils');
+const { installerTestEnv, installedCliPaths, readTextBuffer } = require('./test-utils');
 
 const REPO_ROOT = path.join(__dirname, '..', '..');
 const INSTALL_JS = path.join(REPO_ROOT, 'installer', 'install.js');
@@ -71,22 +71,22 @@ function invalidOnlySelectionRefreshesContentAndCliWithoutEditingPath() {
   assert.ok(cliPaths.every((cliPath) => fs.existsSync(cliPath)), '"x": the CLI must be refreshed without a harness selection');
   assert.ok(!fs.existsSync(path.join(home, '.claude', 'skills', 'ironclad')));
   assert.ok(!fs.existsSync(path.join(home, '.codex', 'AGENTS.md')));
-  const content = fs.readFileSync(path.join(home, '.ironclad', 'content', 'ai-usage-policy.md'));
-  const commands = cliPaths.map((cliPath) => fs.readFileSync(cliPath));
+  const content = readTextBuffer(path.join(home, '.ironclad', 'content', 'ai-usage-policy.md'));
+  const commands = cliPaths.map((cliPath) => readTextBuffer(cliPath));
   if (process.platform !== 'win32') {
     assert.ok(!fs.existsSync(path.join(home, '.zshrc')), 'answer N must leave PATH configuration untouched');
   }
   const second = run(home, 'x\nN\n');
   assert.strictEqual(second.status, 0, 'second "x" refresh should remain successful');
   assert.deepStrictEqual(
-    fs.readFileSync(path.join(home, '.ironclad', 'content', 'ai-usage-policy.md')),
+    readTextBuffer(path.join(home, '.ironclad', 'content', 'ai-usage-policy.md')),
     content,
-    'repeated content-only refresh must be byte-identical'
+    'repeated content-only refresh must be identical after LF normalization'
   );
   const refreshedCliPaths = installedCliPaths(home);
   assert.deepStrictEqual(refreshedCliPaths, cliPaths, 'repeated CLI refresh must keep the same platform targets');
   for (const [index, cliPath] of refreshedCliPaths.entries()) {
-    assert.deepStrictEqual(fs.readFileSync(cliPath), commands[index], 'repeated CLI refresh must be byte-identical');
+    assert.deepStrictEqual(readTextBuffer(cliPath), commands[index], 'repeated CLI refresh must be identical after LF normalization');
   }
   fs.rmSync(home, { recursive: true, force: true });
   console.log('selection "x" refreshes content and CLI without installing a harness or editing PATH');

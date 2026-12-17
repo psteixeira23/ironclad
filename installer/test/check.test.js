@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { readText } = require('./test-utils');
 
 const ROOT = path.join(__dirname, '..', '..');
 const BIN = path.join(ROOT, 'bin', 'ironclad');
@@ -62,7 +63,7 @@ try {
   assert.strictEqual(reportCheck.status, 0, reportCheck.stderr);
   assert.strictEqual(JSON.parse(reportCheck.stdout).status, 'passed');
 
-  const evidence = JSON.parse(fs.readFileSync(evidencePath, 'utf8'));
+  const evidence = JSON.parse(readText(evidencePath));
   evidence.ironclad.content_sha256 = '0'.repeat(64);
   fs.writeFileSync(evidencePath, JSON.stringify(evidence), 'utf8');
   const evidenceFailure = runCli(['check', '--path', project, '--report', evidencePath, '--format', 'sarif']);

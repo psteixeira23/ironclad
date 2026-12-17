@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { installerTestEnv, installedCliPaths } = require('./test-utils');
+const { installerTestEnv, installedCliPaths, readText } = require('./test-utils');
 
 const REPO_ROOT = path.join(__dirname, '..', '..');
 const INSTALL_JS = path.join(REPO_ROOT, 'installer', 'install.js');
@@ -66,7 +66,7 @@ function run() {
   const codexPath = path.join(home, '.codex', 'AGENTS.md');
   assert.ok(fs.existsSync(codexPath), 'Codex AGENTS.md missing');
   assert.ok(
-    fs.readFileSync(codexPath, 'utf8').includes(MARKER),
+    readText(codexPath).includes(MARKER),
     'Codex AGENTS.md missing Ironclad marker'
   );
 
@@ -83,7 +83,7 @@ function run() {
   const copilotPath = path.join(home, '.copilot', 'copilot-instructions.md');
   assert.ok(fs.existsSync(copilotPath), `Copilot instructions missing at ${copilotPath}`);
   assert.ok(
-    fs.readFileSync(copilotPath, 'utf8').includes(MARKER),
+    readText(copilotPath).includes(MARKER),
     'Copilot instructions missing Ironclad marker'
   );
 

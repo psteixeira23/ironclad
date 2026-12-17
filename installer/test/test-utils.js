@@ -3,6 +3,20 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+function normalizeLineEndings(value) {
+  const text = Buffer.isBuffer(value) ? value.toString('utf8') : value;
+  if (typeof text !== 'string') throw new TypeError('Expected text content');
+  return text.replace(/\r\n/g, '\n');
+}
+
+function readText(filePath) {
+  return normalizeLineEndings(fs.readFileSync(filePath, 'utf8'));
+}
+
+function readTextBuffer(filePath) {
+  return Buffer.from(readText(filePath), 'utf8');
+}
+
 function installerTestEnv(home, options = {}) {
   const { shell, ...overrides } = options;
   const env = {
@@ -25,7 +39,7 @@ function installerTestEnv(home, options = {}) {
 
 function installedCliPaths(home) {
   const statePath = path.join(home, '.ironclad', 'install-state.json');
-  const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+  const state = JSON.parse(readText(statePath));
   const expectedNames = process.platform === 'win32'
     ? new Set(['ironclad.js', 'ironclad.cmd'])
     : new Set(['ironclad']);
@@ -42,4 +56,10 @@ function installedCliPaths(home) {
   return cliPaths;
 }
 
-module.exports = { installerTestEnv, installedCliPaths };
+module.exports = {
+  installerTestEnv,
+  installedCliPaths,
+  normalizeLineEndings,
+  readText,
+  readTextBuffer,
+};

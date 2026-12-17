@@ -4,11 +4,11 @@
 // regression test aligned with that source; do not restore measured text.
 
 const assert = require('node:assert');
-const fs = require('node:fs');
 const path = require('node:path');
+const { readText } = require('./test-utils');
 
 const FLOOR_PATH = path.join(__dirname, '..', '..', 'content', 'floor.md');
-const text = fs.readFileSync(FLOOR_PATH, 'utf8');
+const text = readText(FLOOR_PATH);
 assert.ok(!text.includes('IRONCLAD:VOICE START'), 'voice block must remain absent after the 3.0 ablation');
 assert.ok(!/^## Voice\s*$/m.test(text), 'empty Voice heading must not remain in the floor');
 console.log('voice-block: removed in the measured 3.0 baseline');

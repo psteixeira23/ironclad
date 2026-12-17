@@ -5,11 +5,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { installerTestEnv } = require('./test-utils');
+const { installerTestEnv, readText } = require('./test-utils');
 
 const ROOT = path.join(__dirname, '..', '..');
 const sourcePath = path.join(ROOT, 'content', 'task-routing.md');
-const template = fs.readFileSync(sourcePath, 'utf8');
+const template = readText(sourcePath);
 const match = template.match(/<!-- IRONCLAD:ROUTING-TABLE START -->\r?\n([\s\S]*?)\r?\n<!-- IRONCLAD:ROUTING-TABLE END -->/);
 assert.ok(match, 'canonical routing table markers are missing');
 
@@ -23,10 +23,10 @@ assert.strictEqual(install.status, 0, install.stderr || 'installer failed');
 
 const skillDir = path.join(home, '.agents', 'skills', 'ironclad');
 const expected = match[1].trim();
-const codex = fs.readFileSync(path.join(home, '.codex', 'AGENTS.md'), 'utf8');
-const installedRouting = fs.readFileSync(path.join(skillDir, 'task-routing.md'), 'utf8');
-const installedFrontend = fs.readFileSync(path.join(skillDir, 'frontend.md'), 'utf8');
-const skill = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
+const codex = readText(path.join(home, '.codex', 'AGENTS.md'));
+const installedRouting = readText(path.join(skillDir, 'task-routing.md'));
+const installedFrontend = readText(path.join(skillDir, 'frontend.md'));
+const skill = readText(path.join(skillDir, 'SKILL.md'));
 assert.strictEqual(installedRouting, template, 'Codex skill routing differs from canonical task-routing.md');
 assert.match(installedRouting, /profile\/display name.*personal data/s, 'routing must classify user-linked profile names as personal data');
 assert.match(installedRouting, /Plan-first confirmation: schema change, new dependency, architecture decision, significant restructuring, major upgrade, or hard-to-reverse\/ambiguous work/);
@@ -59,7 +59,7 @@ assert.ok(codex.includes('$ironclad'), 'global Codex instructions do not point t
 assert.ok(codex.length < 6000, `global Codex instructions should stay concise, got ${codex.length} bytes`);
 const contentDir = path.join(home, '.ironclad', 'content');
 const copilotPath = path.join(home, '.copilot', 'copilot-instructions.md');
-const copilot = fs.readFileSync(copilotPath, 'utf8');
+const copilot = readText(copilotPath);
 assert.ok(
   copilot.includes(`search \`${contentDir}/task-routing.md\` for the`)
     && /matching behavior; do not load the full table/.test(copilot)

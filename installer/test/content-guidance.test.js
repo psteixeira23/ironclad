@@ -1,11 +1,11 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
+const { readText } = require('./test-utils');
 
 const CONTENT = path.join(__dirname, '..', '..', 'content');
-const read = (name) => fs.readFileSync(path.join(CONTENT, name), 'utf8');
+const read = (name) => readText(path.join(CONTENT, name));
 
 const tiers = read('model-tiers.md');
 assert.match(tiers, /fast tier/);
@@ -29,9 +29,8 @@ for (const file of ['model-tiers.md', 'sandbox-claude.md', 'sandbox-codex.md', '
   assert.ok(routing.includes(file), `task-routing.md should route ${file}`);
 }
 
-const copilotInstructions = fs.readFileSync(
-  path.join(__dirname, '..', '..', 'adapters', 'copilot', 'instructions.md.template'),
-  'utf8'
+const copilotInstructions = readText(
+  path.join(__dirname, '..', '..', 'adapters', 'copilot', 'instructions.md.template')
 );
 assert.match(copilotInstructions, /search `\{\{CONTENT_DIR\}\}\/task-routing\.md` for the matching behavior; do not load the full table/i);
 assert.match(copilotInstructions, /do not reopen files already present in context\./i);
@@ -53,7 +52,7 @@ const selectedFinancialGuidance = [
 const financialContextBytes = selectedFinancialGuidance.reduce((total, relativePath) => (
   total + Buffer.byteLength(
     // Windows checkouts may expand LF to CRLF; measure the guidance content, not checkout line endings.
-    fs.readFileSync(path.join(__dirname, '..', '..', relativePath), 'utf8').replace(/\r\n/g, '\n'),
+    readText(path.join(__dirname, '..', '..', relativePath)),
     'utf8'
   )
 ), 0);

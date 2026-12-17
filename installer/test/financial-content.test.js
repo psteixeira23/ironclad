@@ -1,28 +1,25 @@
 'use strict';
 
 const assert = require('node:assert');
-const fs = require('node:fs');
 const path = require('node:path');
+const { readText } = require('./test-utils');
 
 const ROOT = path.join(__dirname, '..', '..');
-const finance = fs.readFileSync(path.join(ROOT, 'content', 'finance.md'), 'utf8');
-const rails = fs.readFileSync(path.join(ROOT, 'content', 'payment-rails.md'), 'utf8');
-const railsDetail = fs.readFileSync(path.join(ROOT, 'content', 'payment-rails-detail.md'), 'utf8');
-const backend = fs.readFileSync(path.join(ROOT, 'content', 'backend.md'), 'utf8');
+const finance = readText(path.join(ROOT, 'content', 'finance.md'));
+const rails = readText(path.join(ROOT, 'content', 'payment-rails.md'));
+const railsDetail = readText(path.join(ROOT, 'content', 'payment-rails-detail.md'));
+const backend = readText(path.join(ROOT, 'content', 'backend.md'));
 const paymentRailsCatalog = `${rails}\n${railsDetail}`;
-const telemetry = fs.readFileSync(path.join(ROOT, 'content', 'telemetry.md'), 'utf8');
-const telemetryLens = fs.readFileSync(
-  path.join(ROOT, 'content', 'pr-review-observability.md'),
-  'utf8'
-);
-const routing = fs.readFileSync(path.join(ROOT, 'content', 'task-routing.md'), 'utf8');
-const plan = fs.readFileSync(path.join(ROOT, 'content', 'plan.md'), 'utf8');
-const aiPolicy = fs.readFileSync(path.join(ROOT, 'content', 'ai-usage-policy.md'), 'utf8');
-const floor = fs.readFileSync(path.join(ROOT, 'content', 'floor.md'), 'utf8');
-const prReview = fs.readFileSync(path.join(ROOT, 'content', 'pr-review.md'), 'utf8');
-const architecture = fs.readFileSync(path.join(ROOT, 'content', 'architecture.md'), 'utf8');
-const qualityGate = fs.readFileSync(path.join(ROOT, 'content', 'quality-gate.md'), 'utf8');
-const observability = fs.readFileSync(path.join(ROOT, 'content', 'observability.md'), 'utf8');
+const telemetry = readText(path.join(ROOT, 'content', 'telemetry.md'));
+const telemetryLens = readText(path.join(ROOT, 'content', 'pr-review-observability.md'));
+const routing = readText(path.join(ROOT, 'content', 'task-routing.md'));
+const plan = readText(path.join(ROOT, 'content', 'plan.md'));
+const aiPolicy = readText(path.join(ROOT, 'content', 'ai-usage-policy.md'));
+const floor = readText(path.join(ROOT, 'content', 'floor.md'));
+const prReview = readText(path.join(ROOT, 'content', 'pr-review.md'));
+const architecture = readText(path.join(ROOT, 'content', 'architecture.md'));
+const qualityGate = readText(path.join(ROOT, 'content', 'quality-gate.md'));
+const observability = readText(path.join(ROOT, 'content', 'observability.md'));
 
 const financeWords = finance.match(/\b[\w'-]+\b/g)?.length || 0;
 const telemetryWords = telemetry.match(/\b[\w'-]+\b/g)?.length || 0;
@@ -132,15 +129,12 @@ for (const file of [
   'adapters/claude/SKILL.md.template',
   'adapters/codex/SKILL.md.template',
 ]) {
-  const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  const text = readText(path.join(ROOT, file));
   const description = text.match(/^description: "(.+)"$/m)?.[1] || '';
   assert.match(description, /financial|money/i, `${file} must trigger for financial work`);
 }
 
-const codexTemplate = fs.readFileSync(
-  path.join(ROOT, 'adapters/codex/SKILL.md.template'),
-  'utf8'
-);
+const codexTemplate = readText(path.join(ROOT, 'adapters/codex/SKILL.md.template'));
 const codexDescription = codexTemplate.match(/^description: "(.+)"$/m)?.[1] || '';
 assert.ok(codexDescription.length <= 220, `Codex description is ${codexDescription.length} characters`);
 

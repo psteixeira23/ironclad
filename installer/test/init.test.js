@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { installerTestEnv } = require('./test-utils');
+const { installerTestEnv, readText, readTextBuffer } = require('./test-utils');
 
 const REPO_ROOT = path.join(__dirname, '..', '..');
 const IRONCLAD_BIN = path.join(REPO_ROOT, 'bin', 'ironclad');
@@ -49,7 +49,7 @@ function markerCases() {
 
     assert.notStrictEqual(result.status, 0, `${name}: expected non-zero exit`);
     assert.strictEqual(
-      fs.readFileSync(claudeMd, 'utf8'),
+      readText(claudeMd),
       content,
       `${name}: file must be untouched when markers are unbalanced`
     );
@@ -64,11 +64,11 @@ function markerCases() {
   const claudeMd = path.join(proj, 'CLAUDE.md');
   let result = runInit(home, ['--path', proj]);
   assert.strictEqual(result.status, 0, 'normal init: expected exit 0');
-  const firstRun = fs.readFileSync(claudeMd, 'utf8');
+  const firstRun = readText(claudeMd);
   result = runInit(home, ['--path', proj]);
   assert.strictEqual(result.status, 0, 'normal re-init: expected exit 0');
   assert.strictEqual(
-    fs.readFileSync(claudeMd, 'utf8'),
+    readText(claudeMd),
     firstRun,
     'normal re-init: content must be unchanged'
   );
@@ -141,7 +141,7 @@ function contentHash(contentDir) {
     .filter((name) => name.endsWith('.md'))
     .sort();
   for (const name of files) {
-    hash.update(name).update('\0').update(fs.readFileSync(path.join(contentDir, name))).update('\0');
+    hash.update(name).update('\0').update(readTextBuffer(path.join(contentDir, name))).update('\0');
   }
   return hash.digest('hex');
 }
@@ -167,16 +167,16 @@ function projectBundleCases() {
 
     const codeownersExample = path.join(project, '.github', 'CODEOWNERS.ironclad.example');
     assert.ok(fs.existsSync(codeownersExample), 'init should offer an optional CODEOWNERS example');
-    assert.match(fs.readFileSync(codeownersExample, 'utf8'), /Optional template/);
+    assert.match(readText(codeownersExample), /Optional template/);
     fs.writeFileSync(codeownersExample, '# project-owned CODEOWNERS guidance\n', 'utf8');
 
-    const version = fs.readFileSync(path.join(REPO_ROOT, 'VERSION'), 'utf8').trim();
+    const version = readText(path.join(REPO_ROOT, 'VERSION')).trim();
     const sourceContent = path.join(REPO_ROOT, 'content');
     const bundledContent = path.join(project, '.ironclad', 'ironclad-content');
     const hash = contentHash(sourceContent);
     assert.strictEqual(
-      fs.readFileSync(path.join(bundledContent, 'VERSION'), 'utf8'),
-      fs.readFileSync(path.join(REPO_ROOT, 'VERSION'), 'utf8'),
+      readText(path.join(bundledContent, 'VERSION')),
+      readText(path.join(REPO_ROOT, 'VERSION')),
       'project bundle must pin the source version'
     );
     const bundledFiles = fs.readdirSync(bundledContent).filter((name) => name.endsWith('.md')).sort();
@@ -184,29 +184,29 @@ function projectBundleCases() {
     assert.deepStrictEqual(bundledFiles, sourceFiles, 'project rule bundle must include all canonical Markdown files');
     for (const name of sourceFiles) {
       assert.deepStrictEqual(
-        fs.readFileSync(path.join(bundledContent, name)),
-        fs.readFileSync(path.join(sourceContent, name)),
+        readTextBuffer(path.join(bundledContent, name)),
+        readTextBuffer(path.join(sourceContent, name)),
         `${name}: project copy must match canonical content`
       );
     }
 
     for (const target of generatedFiles) {
-      const text = fs.readFileSync(target, 'utf8');
+      const text = readText(target);
       assert.match(text, /Project-specific .* notes\./, `${path.basename(target)} must preserve user text`);
       assert.ok(text.includes(`Ironclad version: ${version}`), `${target} must declare the source version`);
       assert.ok(text.includes(`Content SHA-256: ${hash}`), `${target} must declare the content hash`);
       assert.ok(text.includes('.ironclad/ironclad-content/task-routing.md'));
     }
 
-    const firstRun = generatedFiles.map((target) => fs.readFileSync(target, 'utf8'));
+    const firstRun = generatedFiles.map((target) => readText(target));
     const resultAgain = runInit(home, ['--path', project]);
     assert.strictEqual(resultAgain.status, 0, resultAgain.stderr);
     assert.deepStrictEqual(
-      generatedFiles.map((target) => fs.readFileSync(target, 'utf8')),
+      generatedFiles.map((target) => readText(target)),
       firstRun,
       're-running init without source changes must produce no instruction-file diff'
     );
-    assert.strictEqual(fs.readFileSync(codeownersExample, 'utf8'), '# project-owned CODEOWNERS guidance\n', 're-init must preserve a project-owned governance example');
+    assert.strictEqual(readText(codeownersExample), '# project-owned CODEOWNERS guidance\n', 're-init must preserve a project-owned governance example');
 
     const blockedProject = path.join(project, 'blocked');
     const blockedFiles = [
@@ -224,7 +224,7 @@ function projectBundleCases() {
     const blockedResult = runInit(home, ['--path', blockedProject]);
     assert.notStrictEqual(blockedResult.status, 0, 'unbalanced markers must reject the entire init');
     assert.deepStrictEqual(
-      blockedFiles.map((filePath) => fs.readFileSync(filePath, 'utf8')),
+      blockedFiles.map((filePath) => readText(filePath)),
       userText,
       'no instruction file may change when any generated block has unbalanced markers'
     );

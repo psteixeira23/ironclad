@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { installerTestEnv, installedCliPaths } = require('./test-utils');
+const { installerTestEnv, installedCliPaths, readText } = require('./test-utils');
 
 const ROOT = path.join(__dirname, '..', '..');
 const INSTALL = path.join(ROOT, 'installer', 'install.js');
@@ -33,8 +33,8 @@ function localCustomizationSurvivesUpdate() {
   assert.match(second.stdout, /Preserved locally modified or unowned skill files:/);
   assert.match(second.stdout, /security\.md/);
   assert.match(second.stdout, /local-notes\.md/);
-  assert.match(fs.readFileSync(customFile, 'utf8'), /Local security exception/);
-  assert.strictEqual(fs.readFileSync(path.join(skill, 'local-notes.md'), 'utf8'), 'Keep this file.\n');
+  assert.match(readText(customFile), /Local security exception/);
+  assert.strictEqual(readText(path.join(skill, 'local-notes.md')), 'Keep this file.\n');
   fs.rmSync(home, { recursive: true, force: true });
 }
 
@@ -55,10 +55,10 @@ function unownedSkillIsNeverOverwritten() {
   const result = run(home);
   assert.notStrictEqual(result.status, 0, 'installer must refuse an unowned skill');
   assert.match(result.stderr, /Refusing to overwrite unowned Codex skill/);
-  assert.strictEqual(fs.readFileSync(customManifest, 'utf8'), 'User-owned skill.\n');
-  assert.strictEqual(fs.readFileSync(path.join(contentDir, 'local-policy.md'), 'utf8'), 'Preserve me.\n');
+  assert.strictEqual(readText(customManifest), 'User-owned skill.\n');
+  assert.strictEqual(readText(path.join(contentDir, 'local-policy.md')), 'Preserve me.\n');
   for (const cliPath of cliPaths) {
-    assert.strictEqual(fs.readFileSync(cliPath, 'utf8'), 'user command\n');
+    assert.strictEqual(readText(cliPath), 'user command\n');
   }
   fs.rmSync(home, { recursive: true, force: true });
 }
@@ -86,7 +86,7 @@ function managedSymlinkCannotOverwriteOutsideTarget() {
   }
 
   const manifestPath = path.join(skill, '.ironclad-install-manifest.json');
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const manifest = JSON.parse(readText(manifestPath));
   manifest.files['security.md'] = crypto.createHash('sha256').update(olderManagedContent).digest('hex');
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
@@ -94,7 +94,7 @@ function managedSymlinkCannotOverwriteOutsideTarget() {
   assert.notStrictEqual(result.status, 0, 'installer must refuse a managed symlink');
   assert.match(result.stderr, /symbolic link/);
   assert.ok(fs.lstatSync(managedFile).isSymbolicLink(), 'installer replaced the custom symlink');
-  assert.strictEqual(fs.readFileSync(outsideFile, 'utf8'), olderManagedContent);
+  assert.strictEqual(readText(outsideFile), olderManagedContent);
   fs.rmSync(home, { recursive: true, force: true });
 }
 
@@ -115,9 +115,9 @@ function invalidManifestCannotAuthorizeWrites() {
   const result = run(home);
   assert.notStrictEqual(result.status, 0, 'installer must reject malformed manifest hashes');
   assert.match(result.stderr, /invalid manifest/);
-  assert.strictEqual(fs.readFileSync(contentFile, 'utf8'), 'Do not replace after invalid manifest.\n');
+  assert.strictEqual(readText(contentFile), 'Do not replace after invalid manifest.\n');
   for (const cliPath of cliPaths) {
-    assert.strictEqual(fs.readFileSync(cliPath, 'utf8'), 'keep command\n');
+    assert.strictEqual(readText(cliPath), 'keep command\n');
   }
   fs.rmSync(home, { recursive: true, force: true });
 }

@@ -5,11 +5,12 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { readText } = require('./test-utils');
 
 const ROOT = path.join(__dirname, '..', '..');
 const harnessDir = path.join(ROOT, 'evaluations', 'finance-v4');
 const scorer = path.join(harnessDir, 'score.js');
-const rubric = JSON.parse(fs.readFileSync(path.join(harnessDir, 'rubric.json'), 'utf8'));
+const rubric = JSON.parse(readText(path.join(harnessDir, 'rubric.json')));
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-evaluation-test-'));
 
 try {

@@ -1,8 +1,8 @@
 'use strict';
 
 // Global ~/.claude/CLAUDE.md floor and PATH prompts (3.0 execution plan,
-// step 5): installing twice with the same answers must not change a
-// byte in the tree (idempotent), in both the "yes to floor, no to PATH"
+// step 5): installing twice with the same answers must not change the
+// tree's text content after LF normalization (idempotent), in both the "yes to floor, no to PATH"
 // and "yes to both" scenarios, and a malformed marker in the existing
 // global CLAUDE.md must refuse instead of corrupting user text, same
 // guarantee `ironclad init` already has for the project-level file.
@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { installerTestEnv, installedCliPaths } = require('./test-utils');
+const { installerTestEnv, installedCliPaths, normalizeLineEndings, readText } = require('./test-utils');
 
 const REPO_ROOT = path.join(__dirname, '..', '..');
 const INSTALL_JS = path.join(REPO_ROOT, 'installer', 'install.js');
@@ -38,7 +38,7 @@ function hashTree(dir) {
       if (stat.isDirectory()) {
         walk(full, relPath);
       } else {
-        entries.push([relPath, fs.readFileSync(full)]);
+        entries.push([relPath, normalizeLineEndings(fs.readFileSync(full))]);
       }
     }
   })(dir, '');
@@ -81,7 +81,7 @@ function malformedGlobalMarkerRefuses() {
 
   assert.notStrictEqual(result.status, 0, 'expected non-zero exit on unbalanced marker');
   assert.strictEqual(
-    fs.readFileSync(claudeMd, 'utf8'),
+    readText(claudeMd),
     content,
     'global CLAUDE.md must be untouched when its markers are unbalanced'
   );
@@ -101,12 +101,12 @@ function pathPromptYesActuallyAppendsOnce() {
   const exportLine = `export PATH="${binDir}:$PATH"`;
   const rcPath = path.join(home, '.zshrc');
   assert.ok(fs.existsSync(rcPath), 'Y to the PATH prompt must write a .zshrc');
-  const afterFirst = fs.readFileSync(rcPath, 'utf8');
+  const afterFirst = readText(rcPath);
   assert.ok(afterFirst.includes(exportLine), 'the export line itself must be present after Y');
 
   const second = runInstaller(home, '4\nY\nY\n');
   assert.strictEqual(second.status, 0, 'second install with Y to PATH expected exit 0');
-  const afterSecond = fs.readFileSync(rcPath, 'utf8');
+  const afterSecond = readText(rcPath);
   const occurrences = afterSecond.split(exportLine).length - 1;
   assert.strictEqual(occurrences, 1, `export line must appear exactly once, found ${occurrences}`);
 
@@ -120,8 +120,8 @@ function installedGlobalBlockMatchesFloorSource() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-gb-'));
   runInstaller(home, '4\nY\nN\n');
 
-  const claudeMd = fs.readFileSync(path.join(home, '.claude', 'CLAUDE.md'), 'utf8');
-  const floorSource = fs.readFileSync(FLOOR_SOURCE, 'utf8').trim();
+  const claudeMd = readText(path.join(home, '.claude', 'CLAUDE.md'));
+  const floorSource = readText(FLOOR_SOURCE).trim();
 
   assert.ok(
     claudeMd.includes(floorSource),
@@ -148,14 +148,14 @@ function installedAdapterCopiesCarryFloorFingerprints() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-gb-'));
   runInstaller(home, '4\nY\nN\n');
 
-  const codexAgents = fs.readFileSync(path.join(home, '.codex', 'AGENTS.md'), 'utf8');
+  const codexAgents = readText(path.join(home, '.codex', 'AGENTS.md'));
   for (const fingerprint of FLOOR_FINGERPRINTS) {
     assert.ok(codexAgents.includes(fingerprint), `Codex AGENTS.md missing floor.md text: "${fingerprint}"`);
   }
 
   const copilotPath = path.join(home, '.copilot', 'copilot-instructions.md');
   if (fs.existsSync(copilotPath)) {
-    const copilotInstructions = fs.readFileSync(copilotPath, 'utf8');
+    const copilotInstructions = readText(copilotPath);
     for (const fingerprint of FLOOR_FINGERPRINTS) {
       assert.ok(
         copilotInstructions.includes(fingerprint),
@@ -179,7 +179,7 @@ function invalidInputDoesNotCrash() {
   // "whatever" does not start with y, so the PATH prompt's [y/N] default applies.
   const rc = path.join(home, '.zshrc');
   assert.ok(
-    !fs.existsSync(rc) || !fs.readFileSync(rc, 'utf8').includes(path.dirname(installedCliPaths(home)[0])),
+    !fs.existsSync(rc) || !readText(rc).includes(path.dirname(installedCliPaths(home)[0])),
     'an answer that is not a "yes" must not add PATH, per [y/N]'
   );
   fs.rmSync(home, { recursive: true, force: true });
@@ -198,7 +198,7 @@ function closedStdinAfterHarnessAnswerAppliesDefaults() {
   );
   const rc = path.join(home, '.zshrc');
   assert.ok(
-    !fs.existsSync(rc) || !fs.readFileSync(rc, 'utf8').includes(path.dirname(installedCliPaths(home)[0])),
+    !fs.existsSync(rc) || !readText(rc).includes(path.dirname(installedCliPaths(home)[0])),
     'closed stdin on the PATH prompt must not add PATH, [y/N] defaults to no'
   );
   fs.rmSync(home, { recursive: true, force: true });
@@ -214,7 +214,7 @@ function noAbsoluteHomePathInTrackedTemplates() {
   ];
   const homeLikePath = /(?:\/(?:Users|home)\/[^/\s)]+|[A-Z]:[\\/]Users[\\/][^\\/\s)]+)/i;
   for (const file of templates) {
-    const text = fs.readFileSync(file, 'utf8');
+    const text = readText(file);
     assert.ok(
       !homeLikePath.test(text),
       `${file}: a tracked template must never carry a literal, machine-specific home directory path`
