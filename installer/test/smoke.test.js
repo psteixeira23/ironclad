@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { installerTestEnv, installedCliPaths } = require('./test-utils');
 
 const REPO_ROOT = path.join(__dirname, '..', '..');
 const INSTALL_JS = path.join(REPO_ROOT, 'installer', 'install.js');
@@ -18,14 +19,8 @@ const MARKER = '<!-- IRONCLAD START -->';
 
 function run() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-smoke-'));
-  const isWin = process.platform === 'win32';
-
   // Redirect every home-derived path the installer uses into the temp dir.
-  const env = { ...process.env, HOME: home, USERPROFILE: home };
-  if (isWin) {
-    env.LOCALAPPDATA = path.join(home, 'LocalAppData');
-    env.APPDATA = path.join(home, 'AppData', 'Roaming');
-  }
+  const env = installerTestEnv(home, { shell: 'zsh' });
 
   // install.js is interactive; "4" selects all harnesses. execFileSync
   // throws if the installer exits non-zero, which fails the test.
@@ -64,10 +59,8 @@ function run() {
   }
 
   // 4. bin command, at the platform-specific path
-  const binPath = isWin
-    ? path.join(env.LOCALAPPDATA, 'Ironclad', 'bin', 'ironclad.cmd')
-    : path.join(home, '.local', 'bin', 'ironclad');
-  assert.ok(fs.existsSync(binPath), `ironclad command missing at ${binPath}`);
+  const cliPaths = installedCliPaths(home);
+  assert.ok(cliPaths.every((cliPath) => fs.existsSync(cliPath)), `ironclad CLI targets missing: ${cliPaths.join(', ')}`);
 
   // 5. Codex AGENTS.md with the demarcation marker
   const codexPath = path.join(home, '.codex', 'AGENTS.md');

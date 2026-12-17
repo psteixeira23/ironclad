@@ -10,13 +10,13 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { installerTestEnv, installedCliPaths } = require('./test-utils');
 
 const REPO_ROOT = path.join(__dirname, '..', '..');
 const INSTALL_JS = path.join(REPO_ROOT, 'installer', 'install.js');
 
 function run(home, input) {
-  const env = { ...process.env, HOME: home, USERPROFILE: home };
-  if (process.platform === 'win32') env.LOCALAPPDATA = path.join(home, 'LocalAppData');
+  const env = installerTestEnv(home, { shell: 'zsh' });
   const opts = { env, encoding: 'utf8' };
   if (input !== null) opts.input = input;
   return spawnSync('node', [INSTALL_JS], opts);
@@ -38,10 +38,8 @@ function wordContainingAllDoesNotInstallEverything() {
     fs.existsSync(path.join(home, '.ironclad', 'content', 'ai-usage-policy.md')),
     '"small": canonical content must refresh'
   );
-  const cli = process.platform === 'win32'
-    ? path.join(home, 'LocalAppData', 'Ironclad', 'bin', 'ironclad.cmd')
-    : path.join(home, '.local', 'bin', 'ironclad');
-  assert.ok(fs.existsSync(cli), '"small": the ironclad CLI must refresh');
+  const cliPaths = installedCliPaths(home);
+  assert.ok(cliPaths.every((cliPath) => fs.existsSync(cliPath)), '"small": the ironclad CLI must refresh');
   assert.match(result.stdout, /only the canonical content and the[\s\S]*`ironclad` command were refreshed/);
   fs.rmSync(home, { recursive: true, force: true });
   console.log('selection "small" (substring of "all") case passed');
@@ -69,14 +67,12 @@ function invalidOnlySelectionRefreshesContentAndCliWithoutEditingPath() {
   assert.strictEqual(result.status, 0, '"x": expected exit 0 (content and CLI refresh)');
   assert.ok(/unrecognized entry: x/i.test(result.stdout), '"x": expected an explicit warning');
   assert.ok(fs.existsSync(path.join(home, '.ironclad', 'content', 'ai-usage-policy.md')));
-  const cli = process.platform === 'win32'
-    ? path.join(home, 'LocalAppData', 'Ironclad', 'bin', 'ironclad.cmd')
-    : path.join(home, '.local', 'bin', 'ironclad');
-  assert.ok(fs.existsSync(cli), '"x": the CLI must be refreshed without a harness selection');
+  const cliPaths = installedCliPaths(home);
+  assert.ok(cliPaths.every((cliPath) => fs.existsSync(cliPath)), '"x": the CLI must be refreshed without a harness selection');
   assert.ok(!fs.existsSync(path.join(home, '.claude', 'skills', 'ironclad')));
   assert.ok(!fs.existsSync(path.join(home, '.codex', 'AGENTS.md')));
   const content = fs.readFileSync(path.join(home, '.ironclad', 'content', 'ai-usage-policy.md'));
-  const command = fs.readFileSync(cli);
+  const commands = cliPaths.map((cliPath) => fs.readFileSync(cliPath));
   if (process.platform !== 'win32') {
     assert.ok(!fs.existsSync(path.join(home, '.zshrc')), 'answer N must leave PATH configuration untouched');
   }
@@ -87,7 +83,11 @@ function invalidOnlySelectionRefreshesContentAndCliWithoutEditingPath() {
     content,
     'repeated content-only refresh must be byte-identical'
   );
-  assert.deepStrictEqual(fs.readFileSync(cli), command, 'repeated CLI refresh must be byte-identical');
+  const refreshedCliPaths = installedCliPaths(home);
+  assert.deepStrictEqual(refreshedCliPaths, cliPaths, 'repeated CLI refresh must keep the same platform targets');
+  for (const [index, cliPath] of refreshedCliPaths.entries()) {
+    assert.deepStrictEqual(fs.readFileSync(cliPath), commands[index], 'repeated CLI refresh must be byte-identical');
+  }
   fs.rmSync(home, { recursive: true, force: true });
   console.log('selection "x" refreshes content and CLI without installing a harness or editing PATH');
 }

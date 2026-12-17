@@ -5,20 +5,14 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { installerTestEnv, installedCliPaths } = require('./test-utils');
 
 const ROOT = path.join(__dirname, '..', '..');
 const INSTALLER = path.join(ROOT, 'installer', 'install.js');
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-install-options-'));
 
 function run(home, args) {
-  const env = {
-    ...process.env,
-    HOME: home,
-    USERPROFILE: home,
-    LOCALAPPDATA: path.join(home, 'AppData', 'Local'),
-    SHELL: '/bin/zsh',
-    PATH: '',
-  };
+  const env = installerTestEnv(home, { shell: 'zsh', PATH: '' });
   return spawnSync(process.execPath, [INSTALLER, ...args], { cwd: ROOT, env, encoding: 'utf8' });
 }
 
@@ -51,7 +45,8 @@ try {
   assert.match(installed.stdout, /installed successfully/);
   assert.ok(fs.existsSync(path.join(home, '.ironclad', 'install-state.json')));
   assert.ok(fs.existsSync(path.join(home, '.agents', 'skills', 'ironclad', 'SKILL.md')));
-  assert.ok(fs.existsSync(path.join(home, '.local', 'bin', 'ironclad')));
+  const cliPaths = installedCliPaths(home);
+  assert.ok(cliPaths.every((cliPath) => fs.existsSync(cliPath)), 'installer CLI targets must exist');
 
   const customCodexFile = path.join(home, '.agents', 'skills', 'ironclad', 'local-notes.md');
   fs.writeFileSync(customCodexFile, 'User-owned skill note.\n');
@@ -98,7 +93,7 @@ try {
   assert.strictEqual(fs.readFileSync(path.join(home, '.copilot', 'copilot-instructions.md'), 'utf8'), editedCopilot);
   assert.strictEqual(fs.readFileSync(customCodexFile, 'utf8'), 'User-owned skill note.\n');
   assert.ok(!fs.existsSync(path.join(home, '.ironclad', 'install-state.json')));
-  assert.ok(!fs.existsSync(path.join(home, '.local', 'bin', 'ironclad')));
+  assert.ok(cliPaths.every((cliPath) => !fs.existsSync(cliPath)), 'uninstall must remove platform CLI targets');
   console.log('install-options: dry-run, non-interactive setup, restore, and local edit preservation passed');
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });

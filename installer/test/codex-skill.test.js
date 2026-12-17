@@ -6,14 +6,15 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { installerTestEnv, installedCliPaths } = require('./test-utils');
 
 const ROOT = path.join(__dirname, '..', '..');
 const INSTALL = path.join(ROOT, 'installer', 'install.js');
 
-function run(home) {
+function run(home, input = '3\nN\n') {
   return spawnSync('node', [INSTALL], {
-    input: '3\nN\n',
-    env: { ...process.env, HOME: home, USERPROFILE: home, SHELL: '/bin/zsh' },
+    input,
+    env: installerTestEnv(home, { shell: 'zsh' }),
     encoding: 'utf8',
   });
 }
@@ -46,16 +47,19 @@ function unownedSkillIsNeverOverwritten() {
   const contentDir = path.join(home, '.ironclad', 'content');
   fs.mkdirSync(contentDir, { recursive: true });
   fs.writeFileSync(path.join(contentDir, 'local-policy.md'), 'Preserve me.\n');
-  const binDir = path.join(home, '.local', 'bin');
-  fs.mkdirSync(binDir, { recursive: true });
-  fs.writeFileSync(path.join(binDir, 'ironclad'), 'user command\n');
+  const initial = run(home, '1\nN\n');
+  assert.strictEqual(initial.status, 0, initial.stderr || 'initial Claude install failed');
+  const cliPaths = installedCliPaths(home);
+  for (const cliPath of cliPaths) fs.writeFileSync(cliPath, 'user command\n');
 
   const result = run(home);
   assert.notStrictEqual(result.status, 0, 'installer must refuse an unowned skill');
   assert.match(result.stderr, /Refusing to overwrite unowned Codex skill/);
   assert.strictEqual(fs.readFileSync(customManifest, 'utf8'), 'User-owned skill.\n');
   assert.strictEqual(fs.readFileSync(path.join(contentDir, 'local-policy.md'), 'utf8'), 'Preserve me.\n');
-  assert.strictEqual(fs.readFileSync(path.join(binDir, 'ironclad'), 'utf8'), 'user command\n');
+  for (const cliPath of cliPaths) {
+    assert.strictEqual(fs.readFileSync(cliPath, 'utf8'), 'user command\n');
+  }
   fs.rmSync(home, { recursive: true, force: true });
 }
 
@@ -70,7 +74,16 @@ function managedSymlinkCannotOverwriteOutsideTarget() {
   const olderManagedContent = 'Previously installed Ironclad policy.\n';
   fs.writeFileSync(outsideFile, olderManagedContent);
   fs.unlinkSync(managedFile);
-  fs.symlinkSync(outsideFile, managedFile);
+  try {
+    fs.symlinkSync(outsideFile, managedFile);
+  } catch (error) {
+    fs.rmSync(home, { recursive: true, force: true });
+    if (['EPERM', 'EACCES', 'ENOSYS'].includes(error.code)) {
+      console.log(`codex-skill: symlink protection skipped (${error.code})`);
+      return;
+    }
+    throw error;
+  }
 
   const manifestPath = path.join(skill, '.ironclad-install-manifest.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
@@ -95,16 +108,17 @@ function invalidManifestCannotAuthorizeWrites() {
   fs.writeFileSync(manifestPath, `${JSON.stringify(malformed)}\n`);
 
   const contentFile = path.join(home, '.ironclad', 'content', 'floor.md');
-  const commandFile = path.join(home, '.local', 'bin', 'ironclad');
+  const cliPaths = installedCliPaths(home);
   fs.writeFileSync(contentFile, 'Do not replace after invalid manifest.\n');
-  fs.mkdirSync(path.dirname(commandFile), { recursive: true });
-  fs.writeFileSync(commandFile, 'keep command\n');
+  for (const cliPath of cliPaths) fs.writeFileSync(cliPath, 'keep command\n');
 
   const result = run(home);
   assert.notStrictEqual(result.status, 0, 'installer must reject malformed manifest hashes');
   assert.match(result.stderr, /invalid manifest/);
   assert.strictEqual(fs.readFileSync(contentFile, 'utf8'), 'Do not replace after invalid manifest.\n');
-  assert.strictEqual(fs.readFileSync(commandFile, 'utf8'), 'keep command\n');
+  for (const cliPath of cliPaths) {
+    assert.strictEqual(fs.readFileSync(cliPath, 'utf8'), 'keep command\n');
+  }
   fs.rmSync(home, { recursive: true, force: true });
 }
 

@@ -14,6 +14,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { installerTestEnv, installedCliPaths } = require('./test-utils');
 
 const REPO_ROOT = path.join(__dirname, '..', '..');
 const INSTALL_JS = path.join(REPO_ROOT, 'installer', 'install.js');
@@ -22,7 +23,7 @@ function runInstaller(home, input) {
   // Pinned so the PATH prompt's rc-file choice is deterministic across
   // CI runners, where $SHELL may be bash, not whatever this machine's
   // interactive shell happens to be.
-  const env = { ...process.env, HOME: home, USERPROFILE: home, SHELL: '/bin/zsh' };
+  const env = installerTestEnv(home, { shell: 'zsh' });
   return spawnSync('node', [INSTALL_JS], { input, env, encoding: 'utf8' });
 }
 
@@ -94,11 +95,10 @@ function pathPromptYesActuallyAppendsOnce() {
     return;
   }
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-gb-'));
-  const binDir = path.join(home, '.local', 'bin');
-  const exportLine = `export PATH="${binDir}:$PATH"`;
-
   const first = runInstaller(home, '4\nY\nY\n');
   assert.strictEqual(first.status, 0, 'first install with Y to PATH expected exit 0');
+  const binDir = path.dirname(installedCliPaths(home)[0]);
+  const exportLine = `export PATH="${binDir}:$PATH"`;
   const rcPath = path.join(home, '.zshrc');
   assert.ok(fs.existsSync(rcPath), 'Y to the PATH prompt must write a .zshrc');
   const afterFirst = fs.readFileSync(rcPath, 'utf8');
@@ -179,7 +179,7 @@ function invalidInputDoesNotCrash() {
   // "whatever" does not start with y, so the PATH prompt's [y/N] default applies.
   const rc = path.join(home, '.zshrc');
   assert.ok(
-    !fs.existsSync(rc) || !fs.readFileSync(rc, 'utf8').includes('.local/bin'),
+    !fs.existsSync(rc) || !fs.readFileSync(rc, 'utf8').includes(path.dirname(installedCliPaths(home)[0])),
     'an answer that is not a "yes" must not add PATH, per [y/N]'
   );
   fs.rmSync(home, { recursive: true, force: true });
@@ -198,7 +198,7 @@ function closedStdinAfterHarnessAnswerAppliesDefaults() {
   );
   const rc = path.join(home, '.zshrc');
   assert.ok(
-    !fs.existsSync(rc) || !fs.readFileSync(rc, 'utf8').includes('.local/bin'),
+    !fs.existsSync(rc) || !fs.readFileSync(rc, 'utf8').includes(path.dirname(installedCliPaths(home)[0])),
     'closed stdin on the PATH prompt must not add PATH, [y/N] defaults to no'
   );
   fs.rmSync(home, { recursive: true, force: true });
@@ -212,13 +212,16 @@ function noAbsoluteHomePathInTrackedTemplates() {
     path.join(REPO_ROOT, 'adapters', 'copilot', 'instructions.md.template'),
     path.join(REPO_ROOT, 'adapters', 'claude', 'SKILL.md.template'),
   ];
-  const homeLikePath = /\/(Users|home)\/[^/\s)]+/;
+  const homeLikePath = /(?:\/(?:Users|home)\/[^/\s)]+|[A-Z]:[\\/]Users[\\/][^\\/\s)]+)/i;
   for (const file of templates) {
     const text = fs.readFileSync(file, 'utf8');
     assert.ok(
       !homeLikePath.test(text),
       `${file}: a tracked template must never carry a literal, machine-specific home directory path`
     );
+  }
+  for (const sample of ['/Users/patrick', '/home/patrick', 'C:\\Users\\patrick', 'C:/Users/patrick']) {
+    assert.match(sample, homeLikePath, `home path matcher must recognize ${sample}`);
   }
   console.log('global-block: no tracked template carries a literal home directory path');
 }

@@ -15,6 +15,6 @@ console.log('voice-block: removed in the measured 3.0 baseline');
 
 const match = text.match(/<!-- IRONCLAD:CLOSING-NOTE START -->\r?\n([\s\S]*?)\r?\n<!-- IRONCLAD:CLOSING-NOTE END -->/);
 assert.ok(match, 'closing-note markers not found');
-const lines = match[1].split('\n').filter((line) => line.length > 0).length;
+const lines = match[1].split(/\r?\n/).filter((line) => line.length > 0).length;
 assert.ok(lines <= 2, `closing note must be at most 2 lines, found ${lines}`);
 console.log(`closing-note: ${lines} line(s), within the 2-line limit`);

@@ -24,7 +24,7 @@ for (const rel of FILES) {
 
 const routing = fs.readFileSync(path.join(ROOT, 'content', 'task-routing.md'), 'utf8');
 const backend = fs.readFileSync(path.join(ROOT, 'content', 'backend.md'), 'utf8');
-const routeRows = routing.split('\n').filter((line) => line.startsWith('|'));
+const routeRows = routing.split(/\r?\n/).filter((line) => line.startsWith('|'));
 assert.ok(routeRows.some((line) => /API, backend, or service behavior/.test(line)
   && /`backend\.md`/.test(line) && /`testing\.md`/.test(line)),
 'API route must select backend guidance and behavior tests');

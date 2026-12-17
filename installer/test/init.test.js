@@ -11,18 +11,19 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { installerTestEnv } = require('./test-utils');
 
 const REPO_ROOT = path.join(__dirname, '..', '..');
 const IRONCLAD_BIN = path.join(REPO_ROOT, 'bin', 'ironclad');
 const INSTALL_JS = path.join(REPO_ROOT, 'installer', 'install.js');
 
 function runInstaller(home) {
-  const env = { ...process.env, HOME: home, USERPROFILE: home };
+  const env = installerTestEnv(home);
   spawnSync('node', [INSTALL_JS], { input: '1\n', env, stdio: ['pipe', 'pipe', 'pipe'] });
 }
 
 function runInit(home, args) {
-  const env = { ...process.env, HOME: home, USERPROFILE: home };
+  const env = installerTestEnv(home);
   return spawnSync('node', [IRONCLAD_BIN, 'init', ...args], { env, encoding: 'utf8' });
 }
 
@@ -88,7 +89,7 @@ function argParsingCases() {
     const result = spawnSync(
       'node',
       [IRONCLAD_BIN, 'init', `--path=${target}`],
-      { cwd, env: { ...process.env, HOME: home, USERPROFILE: home }, encoding: 'utf8' }
+      { cwd, env: installerTestEnv(home), encoding: 'utf8' }
     );
     assert.strictEqual(result.status, 0, '--path=<dir>: expected exit 0');
     assert.ok(fs.existsSync(path.join(target, 'CLAUDE.md')), '--path=<dir>: must write to target');
@@ -109,7 +110,7 @@ function argParsingCases() {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-cwd-'));
     const result = spawnSync('node', [IRONCLAD_BIN, 'init', ...args], {
       cwd,
-      env: { ...process.env, HOME: home, USERPROFILE: home },
+      env: installerTestEnv(home),
       encoding: 'utf8',
     });
     assert.notStrictEqual(result.status, 0, `${args.join(' ')}: expected non-zero exit`);
@@ -122,7 +123,7 @@ function argParsingCases() {
     const file = path.join(target, 'somefile.txt');
     fs.writeFileSync(file, '', 'utf8');
     const result = spawnSync('node', [IRONCLAD_BIN, 'init', '--path', file], {
-      env: { ...process.env, HOME: home, USERPROFILE: home },
+      env: installerTestEnv(home),
       encoding: 'utf8',
     });
     assert.notStrictEqual(result.status, 0, '--path <file>: expected non-zero exit, not a crash');

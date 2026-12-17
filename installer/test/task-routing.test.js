@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { installerTestEnv } = require('./test-utils');
 
 const ROOT = path.join(__dirname, '..', '..');
 const sourcePath = path.join(ROOT, 'content', 'task-routing.md');
@@ -14,11 +15,7 @@ assert.ok(match, 'canonical routing table markers are missing');
 
 const home = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-routing-')), 'home with spaces');
 fs.mkdirSync(home, { recursive: true });
-const env = { ...process.env, HOME: home, USERPROFILE: home };
-if (process.platform === 'win32') {
-  env.LOCALAPPDATA = path.join(home, 'LocalAppData');
-  env.APPDATA = path.join(home, 'AppData', 'Roaming');
-}
+const env = installerTestEnv(home, { shell: 'zsh' });
 const install = spawnSync('node', [path.join(ROOT, 'installer', 'install.js')], {
   input: '2,3\nN\n', env, encoding: 'utf8',
 });

@@ -23,7 +23,6 @@ setup_repo() {
   git config commit.gpgsign false
   mkdir -p .githooks
   cp "$HOOK" .githooks/pre-push
-  chmod +x .githooks/pre-push
   echo "$start_version" > VERSION
   git add VERSION .githooks
   git commit -q -m "chore: init"
