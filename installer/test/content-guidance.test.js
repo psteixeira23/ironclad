@@ -33,8 +33,8 @@ const copilotInstructions = fs.readFileSync(
   path.join(__dirname, '..', '..', 'adapters', 'copilot', 'instructions.md.template'),
   'utf8'
 );
-assert.match(copilotInstructions, /search[\s\S]*task-routing\.md[\s\S]*matching behavior; do not load the full table/i);
-assert.match(copilotInstructions, /do not reopen files already present in context/i);
+assert.match(copilotInstructions, /search `\{\{CONTENT_DIR\}\}\/task-routing\.md` for the matching behavior; do not load the full table/i);
+assert.match(copilotInstructions, /do not reopen files already present in context\./i);
 
 const selectedFinancialGuidance = [
   'adapters/copilot/instructions.md.template',
@@ -53,7 +53,7 @@ const selectedFinancialGuidance = [
 const financialContextBytes = selectedFinancialGuidance.reduce((total, relativePath) => (
   total + Buffer.byteLength(fs.readFileSync(path.join(__dirname, '..', '..', relativePath), 'utf8'), 'utf8')
 ), 0);
-const maxFinancialContextBytes = 42000;
+const maxFinancialContextBytes = 39251;
 assert.ok(
   financialContextBytes <= maxFinancialContextBytes,
   `financial Copilot guidance is ${financialContextBytes} UTF-8 bytes; must not exceed ${maxFinancialContextBytes}`

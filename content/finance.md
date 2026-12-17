@@ -26,6 +26,7 @@ Apply when code moves, records, authorizes, settles, refunds, or reconciles mone
   | `rejected`, `cancelled`, `refunded` | terminal |
 
 - Scope an idempotency key to the authenticated principal and bind its stored request fingerprint to customer, charge, currency, amount, and operation. An identical retry returns the recorded result; any changed field is a conflict with no side effect. Enforce uniqueness in durable storage.
+- Scope charge, balance, refund, statement, and idempotency access to the server-authenticated customer. Cursors are opaque, tenant-bound snapshots; require an integer limit within a fixed cap and include refund reversals.
 - Authenticate webhooks before processing; deduplicate by provider event ID and persist its charge association and payload fingerprint. A replay after refund is a duplicate and must leave the refunded state and ledger unchanged; a reused event ID for another charge conflicts.
 - Do not report success before authoritative confirmation. A timeout is unknown, not failure: reconcile against the provider or ledger before retrying, using the same key for the same logical operation.
 - Coordinate database writes with external effects through an outbox or equivalent durable handoff. Make consumers idempotent and define a compensating action where an external effect cannot join the local transaction.
@@ -43,6 +44,6 @@ Apply when code moves, records, authorizes, settles, refunds, or reconciles mone
 - Define what happens when audit persistence fails for each critical flow. Do not silently drop evidence or claim the operation succeeded when a required audit record was not secured.
 - Instrument outcomes through the financial telemetry contract in `telemetry.md`; ordinary logs and sampled traces are not an audit trail.
 - Test boundary amounts, rounding, month-end and cutoff behavior, invalid state transitions, duplicate delivery, unknown outcomes, reversal instead of deletion, authorization, and concurrent debits. Assert invariants and final state, not only that a handler returned successfully.
-- Before reporting a financial change ready, run the project's real concurrent-debit and replay tests and record the exact commands and result output. A sequential test or this repository's in-memory fixture is not production evidence; if real tests cannot run, report the change incomplete.
+- Before readiness, record outputs for real concurrency, refund replay, changed-payload idempotency, Jan 31 recurrence, pagination/cursor validation, and tenant isolation. Without real adapter tests, report incomplete; this memory fixture proves only the contract.
 
 Related: `payment-rails.md`, `telemetry.md`, `concurrency.md`, `database.md`, `resilience.md`, `backend.md`, `security.md`, `lgpd.md`, `testing.md`.

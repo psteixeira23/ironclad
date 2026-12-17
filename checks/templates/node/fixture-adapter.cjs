@@ -1,5 +1,7 @@
 'use strict';
 
+const { randomBytes } = require('node:crypto');
+
 // Synthetic wiring fixture for the contract template. This in-memory example
 // demonstrates the adapter shape; it is not a production payment implementation.
 const OWNERS = new Map([
@@ -8,6 +10,11 @@ const OWNERS = new Map([
 ]);
 const TOKENS = new Map([['synthetic-token-alice', { principalId: 'user-alice' }]]);
 const VALID_SIGNATURE = 'synthetic-valid-signature';
+const STATEMENT_PAGE_MAX = 100;
+const ALLOWED_OPERATION_EVENTS = new Set([
+  'payment.charge.created', 'payment.charge.settled', 'payment.charge.refunded',
+  'payment.webhook.duplicate', 'payment.synthetic.canary_check',
+]);
 
 function failure(code, message) {
   const error = new Error(message);
@@ -33,6 +40,10 @@ function requireId(value, field) {
 
 function idempotencyFingerprint({ principalId, customerId, chargeId, amountCents, currency, operation }) {
   return JSON.stringify([principalId, customerId, chargeId, amountCents, currency, operation]);
+}
+
+function scopedKey(customerId, chargeId) {
+  return JSON.stringify([customerId, chargeId]);
 }
 
 const ALLOWED_TRANSITIONS = new Map([
@@ -112,6 +123,9 @@ module.exports.createTestSystem = function createTestSystem() {
   const ledger = [];
   const audit = [];
   const stateHistory = [];
+  const operationalLogs = [];
+  const statementCursors = new Map();
+  let droppedTelemetryFields = 0;
   let sequence = 0;
   let queue = Promise.resolve();
 
@@ -128,7 +142,70 @@ module.exports.createTestSystem = function createTestSystem() {
   }
 
   function assertOwner(principalId, customerId) {
-    if (OWNERS.get(principalId) !== customerId) throw failure('FORBIDDEN', 'principal does not own customer');
+    const authenticatedCustomer = OWNERS.get(principalId);
+    if (!authenticatedCustomer || authenticatedCustomer !== customerId) {
+      throw failure('FORBIDDEN', 'principal does not own customer');
+    }
+    return authenticatedCustomer;
+  }
+
+  function customerFor({ principalId, customerId }) {
+    const authenticatedCustomer = OWNERS.get(principalId);
+    if (!authenticatedCustomer || (customerId !== undefined && customerId !== authenticatedCustomer)) {
+      throw failure('FORBIDDEN', 'principal does not own customer');
+    }
+    return authenticatedCustomer;
+  }
+
+  function getOwnedCharge({ principalId, customerId, chargeId }) {
+    const owner = customerFor({ principalId, customerId });
+    requireId(chargeId, 'chargeId');
+    const charge = charges.get(scopedKey(owner, chargeId));
+    if (!charge) throw failure('CHARGE_NOT_FOUND', 'charge does not exist');
+    return charge;
+  }
+
+  function requireCorrelationId(correlationId) {
+    if (typeof correlationId !== 'string'
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(correlationId)) {
+      throw failure('INVALID_CORRELATION_ID', 'correlationId must be a UUID');
+    }
+  }
+
+  function recordOperationalEvent({ correlationId, eventName, outcome, extraFields = {} }) {
+    requireCorrelationId(correlationId);
+    if (!ALLOWED_OPERATION_EVENTS.has(eventName)) {
+      throw failure('INVALID_TELEMETRY_EVENT', 'eventName is not an allowed operational event');
+    }
+    if (!['pending', 'success', 'duplicate', 'rejected', 'failed'].includes(outcome)) {
+      throw failure('INVALID_TELEMETRY_OUTCOME', 'outcome is not allowed');
+    }
+    droppedTelemetryFields += Object.keys(extraFields).length;
+    operationalLogs.push({
+      timestamp: '2026-01-01T00:00:00.000Z',
+      level: outcome === 'failed' ? 'error' : 'info',
+      eventName,
+      outcome,
+      correlationId,
+    });
+  }
+
+  function encodeCursor(cursor) {
+    const opaque = randomBytes(32).toString('base64url');
+    statementCursors.set(opaque, cursor);
+    return opaque;
+  }
+
+  function decodeCursor(value, principalId, customerId, limit) {
+    if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(value)) {
+      throw failure('INVALID_CURSOR', 'cursor is malformed');
+    }
+    const cursor = statementCursors.get(value);
+    if (!cursor || cursor.principalId !== principalId || cursor.customerId !== customerId
+      || cursor.limit !== limit) {
+      throw failure('INVALID_CURSOR', 'cursor is invalid or belongs to another request');
+    }
+    return cursor;
   }
 
   function requireCurrency(currency) {
@@ -154,6 +231,7 @@ module.exports.createTestSystem = function createTestSystem() {
     sequence += 1;
     const entry = {
       entryId: `synthetic-ledger-${sequence}`,
+      sequence,
       operationId,
       customerId,
       chargeId,
@@ -181,8 +259,13 @@ module.exports.createTestSystem = function createTestSystem() {
       });
     }
     charge.state = targetState;
-    stateHistory.push({ chargeId: charge.chargeId, state: targetState, operationId });
-    audit.push({ operationId, type: `charge-${targetState}`, chargeId: charge.chargeId });
+    stateHistory.push({ customerId: charge.customerId, chargeId: charge.chargeId, state: targetState, operationId });
+    audit.push({ customerId: charge.customerId, correlationId: charge.correlationId, operationId, type: `charge-${targetState}`, chargeId: charge.chargeId });
+    if (targetState === 'settled') {
+      recordOperationalEvent({
+        correlationId: charge.correlationId, eventName: 'payment.charge.settled', outcome: 'success',
+      });
+    }
   }
 
   function nextMonthlyOccurrence({ anchorDay, afterDate, timeZone, cutoffLocalTime }) {
@@ -202,68 +285,91 @@ module.exports.createTestSystem = function createTestSystem() {
     return { localDate, timeZone, cutoffLocalTime, dueAt: localCutoffToUtc(localDate, cutoffLocalTime, timeZone) };
   }
 
+  function listStatement({ principalId, customerId, limit = 20, cursor = null }) {
+    const owner = customerFor({ principalId, customerId });
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > STATEMENT_PAGE_MAX) {
+      throw failure('INVALID_LIMIT', `limit must be an integer from 1 through ${STATEMENT_PAGE_MAX}`);
+    }
+    const pageState = cursor === null
+      ? { principalId, customerId: owner, snapshot: sequence, before: sequence + 1, limit }
+      : decodeCursor(cursor, principalId, owner, limit);
+    const matches = ledger
+      .filter((entry) => entry.customerId === owner
+        && entry.sequence <= pageState.snapshot && entry.sequence < pageState.before)
+      .sort((left, right) => right.sequence - left.sequence)
+      .slice(0, limit + 1);
+    const hasMore = matches.length > limit;
+    const page = matches.slice(0, limit).map(({ sequence: _sequence, ...entry }) => entry);
+    const nextCursor = hasMore
+      ? encodeCursor({ ...pageState, before: matches[limit - 1].sequence })
+      : null;
+    return { entries: clone(page), nextCursor };
+  }
+
   return {
     async createCharge(request) {
       return exclusive(() => {
         const {
-          principalId, customerId, chargeId, amountCents, currency, idempotencyKey,
+          principalId, customerId, chargeId, amountCents, currency, idempotencyKey, correlationId,
         } = request;
         requireId(idempotencyKey, 'idempotencyKey');
         requireId(chargeId, 'chargeId');
         requireAmount(amountCents);
         requireCurrency(currency);
         assertOwner(principalId, customerId);
+        requireCorrelationId(correlationId);
+        const scopedIdempotencyKey = JSON.stringify([principalId, customerId, idempotencyKey]);
         const fingerprint = idempotencyFingerprint({
           principalId, customerId, chargeId, amountCents, currency, operation: 'charge.create',
         });
-        const prior = getReplay(idempotencyKey, fingerprint);
+        const prior = getReplay(scopedIdempotencyKey, fingerprint);
         if (prior) return prior;
-        if (charges.has(chargeId)) throw failure('CHARGE_CONFLICT', 'chargeId already exists');
-        const charge = { chargeId, customerId, amountCents, currency, state: 'pending', refundedCents: 0 };
-        charges.set(chargeId, charge);
-        stateHistory.push({ chargeId, state: 'pending', operationId: idempotencyKey });
+        const key = scopedKey(customerId, chargeId);
+        if (charges.has(key)) throw failure('CHARGE_CONFLICT', 'chargeId already exists for this customer');
+        const charge = { chargeId, customerId, correlationId, amountCents, currency, state: 'pending', refundedCents: 0 };
+        charges.set(key, charge);
+        stateHistory.push({ customerId, chargeId, state: 'pending', operationId: idempotencyKey });
         const result = { outcome: 'pending', chargeId, transactionId: `synthetic-${chargeId}`, replayed: false };
-        audit.push({ operationId: idempotencyKey, type: 'charge-created', chargeId });
-        saveReplay(idempotencyKey, fingerprint, result);
+        audit.push({ customerId, correlationId, operationId: idempotencyKey, type: 'charge-created', chargeId });
+        recordOperationalEvent({ correlationId, eventName: 'payment.charge.created', outcome: 'pending' });
+        saveReplay(scopedIdempotencyKey, fingerprint, result);
         return clone(result);
       });
     },
 
-    async transitionCharge({ principalId, chargeId, targetState, idempotencyKey }) {
+    async transitionCharge({ principalId, customerId, chargeId, targetState, idempotencyKey }) {
       return exclusive(() => {
         requireId(idempotencyKey, 'idempotencyKey');
-        requireId(chargeId, 'chargeId');
-        const charge = charges.get(chargeId);
-        if (!charge) throw failure('CHARGE_NOT_FOUND', 'charge does not exist');
-        assertOwner(principalId, charge.customerId);
+        const owner = customerFor({ principalId, customerId });
+        const charge = getOwnedCharge({ principalId, customerId: owner, chargeId });
+        const scopedIdempotencyKey = JSON.stringify([principalId, owner, idempotencyKey]);
         const fingerprint = idempotencyFingerprint({
-          principalId, customerId: charge.customerId, chargeId,
+          principalId, customerId: owner, chargeId,
           amountCents: charge.amountCents, currency: charge.currency,
           operation: `charge.transition:${targetState}`,
         });
-        const prior = getReplay(idempotencyKey, fingerprint);
+        const prior = getReplay(scopedIdempotencyKey, fingerprint);
         if (prior) return prior;
         applyTransition(charge, targetState, idempotencyKey);
         const result = { outcome: 'accepted', chargeId, state: charge.state, replayed: false };
-        saveReplay(idempotencyKey, fingerprint, result);
+        saveReplay(scopedIdempotencyKey, fingerprint, result);
         return clone(result);
       });
     },
 
-    async refundCharge({ principalId, chargeId, amountCents, currency, idempotencyKey }) {
+    async refundCharge({ principalId, customerId, chargeId, amountCents, currency, idempotencyKey }) {
       return exclusive(() => {
         requireId(idempotencyKey, 'idempotencyKey');
-        requireId(chargeId, 'chargeId');
         requireAmount(amountCents);
         requireCurrency(currency);
-        const charge = charges.get(chargeId);
-        if (!charge) throw failure('CHARGE_NOT_FOUND', 'charge does not exist');
-        assertOwner(principalId, charge.customerId);
+        const owner = customerFor({ principalId, customerId });
+        const charge = getOwnedCharge({ principalId, customerId: owner, chargeId });
+        const scopedIdempotencyKey = JSON.stringify([principalId, owner, idempotencyKey]);
         const fingerprint = idempotencyFingerprint({
-          principalId, customerId: charge.customerId, chargeId, amountCents, currency,
+          principalId, customerId: owner, chargeId, amountCents, currency,
           operation: 'charge.refund',
         });
-        const prior = getReplay(idempotencyKey, fingerprint);
+        const prior = getReplay(scopedIdempotencyKey, fingerprint);
         if (prior) return prior;
         if (!['settled', 'partially_refunded'].includes(charge.state)) {
           throw failure('INVALID_TRANSITION', `cannot refund a charge in ${charge.state}`);
@@ -271,7 +377,8 @@ module.exports.createTestSystem = function createTestSystem() {
         if (currency !== charge.currency || amountCents > charge.amountCents - charge.refundedCents) {
           throw failure('REFUND_CONFLICT', 'refund must use the charge currency and not exceed the captured amount');
         }
-        const debitEntry = ledger.find((entry) => entry.chargeId === chargeId && entry.type === 'charge-settled');
+        const debitEntry = ledger.find((entry) => entry.customerId === owner
+          && entry.chargeId === chargeId && entry.type === 'charge-settled');
         if (!debitEntry) throw failure('RECONCILIATION_REQUIRED', 'settled charge has no authoritative debit entry');
         charge.refundedCents += amountCents;
         charge.state = charge.refundedCents === charge.amountCents ? 'refunded' : 'partially_refunded';
@@ -280,10 +387,13 @@ module.exports.createTestSystem = function createTestSystem() {
           customerId: charge.customerId, chargeId, amountCents, currency,
           type: 'charge-refunded', operationId: idempotencyKey, reversalOf: debitEntry.entryId,
         });
-        stateHistory.push({ chargeId, state: charge.state, operationId: idempotencyKey });
-        audit.push({ operationId: idempotencyKey, type: charge.state, chargeId });
+        stateHistory.push({ customerId: owner, chargeId, state: charge.state, operationId: idempotencyKey });
+        audit.push({ customerId: owner, correlationId: charge.correlationId, operationId: idempotencyKey, type: charge.state, chargeId });
+        recordOperationalEvent({
+          correlationId: charge.correlationId, eventName: 'payment.charge.refunded', outcome: 'success',
+        });
         const result = { outcome: 'accepted', chargeId, state: charge.state, entryId: refundEntry.entryId, replayed: false };
-        saveReplay(idempotencyKey, fingerprint, result);
+        saveReplay(scopedIdempotencyKey, fingerprint, result);
         return clone(result);
       });
     },
@@ -294,30 +404,37 @@ module.exports.createTestSystem = function createTestSystem() {
         if (!body || typeof body !== 'object' || Array.isArray(body)) {
           throw failure('INVALID_WEBHOOK', 'webhook body must be an object');
         }
-        const { providerId, eventId, chargeId, targetState, amountCents, currency } = body;
+        const { providerId, eventId, customerId, chargeId, targetState, amountCents, currency } = body;
         requireId(providerId, 'providerId');
         requireId(eventId, 'eventId');
+        requireId(customerId, 'customerId');
         requireId(chargeId, 'chargeId');
         requireAmount(amountCents);
         requireCurrency(currency);
-        const eventFingerprint = JSON.stringify([providerId, eventId, chargeId, targetState, amountCents, currency]);
-        const prior = webhookEvents.get(eventId);
+        const charge = charges.get(scopedKey(customerId, chargeId));
+        if (!charge) throw failure('CHARGE_NOT_FOUND', 'webhook charge does not exist');
+        const eventKey = JSON.stringify([providerId, eventId]);
+        const eventFingerprint = JSON.stringify([providerId, eventId, customerId, chargeId, targetState, amountCents, currency]);
+        const prior = webhookEvents.get(eventKey);
         if (prior) {
           if (prior.fingerprint !== eventFingerprint) {
             throw failure('WEBHOOK_EVENT_CONFLICT', 'provider event ID is bound to another payload or charge');
           }
-          return { accepted: true, duplicate: true, chargeId, currentState: charges.get(chargeId)?.state };
+          recordOperationalEvent({
+            correlationId: charge.correlationId, eventName: 'payment.webhook.duplicate', outcome: 'duplicate',
+          });
+          return { accepted: true, duplicate: true, chargeId, currentState: charge.state };
         }
-        const charge = charges.get(chargeId);
-        if (!charge) throw failure('CHARGE_NOT_FOUND', 'webhook charge does not exist');
         if (targetState !== 'settled' || amountCents !== charge.amountCents || currency !== charge.currency) {
           throw failure('WEBHOOK_EVENT_CONFLICT', 'webhook amount or transition does not match the charge');
         }
         applyTransition(charge, targetState, `webhook:${providerId}:${eventId}`);
-        webhookEvents.set(eventId, { fingerprint: eventFingerprint, chargeId });
+        webhookEvents.set(eventKey, { fingerprint: eventFingerprint, customerId, chargeId });
         return { accepted: true, duplicate: false, chargeId, currentState: charge.state };
       });
     },
+
+    listStatement,
 
     authenticateToken(token) {
       if (typeof token !== 'string') return null;
@@ -326,17 +443,50 @@ module.exports.createTestSystem = function createTestSystem() {
     },
 
     nextMonthlyOccurrence,
-    chargeState(chargeId) { return charges.get(chargeId)?.state ?? null; },
-    balance(customerId) { return balances.get(customerId) ?? 0; },
-    setBalance(customerId, cents) {
-      if (!Number.isSafeInteger(cents) || cents < 0) throw failure('INVALID_BALANCE', 'balance must be non-negative integer cents');
-      balances.set(customerId, cents);
+    chargeState({ principalId, customerId, chargeId }) {
+      const owner = customerFor({ principalId, customerId });
+      requireId(chargeId, 'chargeId');
+      return charges.get(scopedKey(owner, chargeId))?.state ?? null;
     },
-    ledgerEntries() { return clone(ledger); },
-    stateEvents() { return clone(stateHistory); },
-    auditEvents() { return clone(audit); },
-    async emitSyntheticCanaries() { audit.push({ type: 'synthetic-canary-redacted' }); },
-    capturedSignals() { return { audit: clone(audit) }; },
+    balance({ principalId, customerId }) {
+      const owner = customerFor({ principalId, customerId });
+      return balances.get(owner) ?? 0;
+    },
+    setBalance({ principalId, customerId, cents }) {
+      const owner = customerFor({ principalId, customerId });
+      if (!Number.isSafeInteger(cents) || cents < 0) throw failure('INVALID_BALANCE', 'balance must be non-negative integer cents');
+      balances.set(owner, cents);
+    },
+    ledgerEntries({ principalId, customerId }) {
+      const owner = customerFor({ principalId, customerId });
+      return clone(ledger.filter((entry) => entry.customerId === owner)
+        .map(({ sequence: _sequence, ...entry }) => entry));
+    },
+    stateEvents({ principalId, customerId }) {
+      const owner = customerFor({ principalId, customerId });
+      return clone(stateHistory.filter((event) => event.customerId === owner));
+    },
+    auditEvents({ principalId, customerId }) {
+      const owner = customerFor({ principalId, customerId });
+      return clone(audit.filter((event) => event.customerId === owner));
+    },
+    async emitSyntheticCanaries(values) {
+      const [cpf, card, pin, token, pan, cvv, pixKey] = values;
+      recordOperationalEvent({
+        correlationId: '00000000-0000-4000-8000-000000000001',
+        eventName: 'payment.synthetic.canary_check',
+        outcome: 'success',
+        extraFields: { cpf, card, pin, token, pan, cvv, pixKey },
+      });
+      audit.push({ customerId: 'customer-alice', type: 'synthetic-canary-redacted' });
+    },
+    capturedSignals() {
+      return {
+        logs: clone(operationalLogs),
+        metrics: [{ name: 'telemetry.dropped_field', value: droppedTelemetryFields }],
+        audit: clone(audit.map(({ customerId: _customerId, ...event }) => event)),
+      };
+    },
     close() {},
   };
 };

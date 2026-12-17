@@ -40,13 +40,11 @@ separately.
 
 ## Testing
 
-- Run operations concurrently against the project's real shared-state
-  infrastructure. Assert the final invariant (one debit, no negative
-  balance, conserved ledger), not a call sequence.
-- Run a separate replay test for the same logical operation. For financial
-  changes, record both test commands and result output before calling the
-  work ready. A memory-only fixture is contract coverage, not a database race
-  proof; if real tests cannot run, report incomplete.
+- Run concurrent operations against real shared state; assert final
+  invariants, not call order. Separately test logical replay.
+- For financial changes, record both commands and outputs before readiness.
+  A memory fixture is contract coverage, not database race proof; without
+  real tests, report incomplete.
 - A green race test means only that its interleaving did not reproduce the
   bug. Prefer a design that makes the race impossible. Use a native harness
   where available: jcstress (JVM), Go's race detector, or ThreadSanitizer

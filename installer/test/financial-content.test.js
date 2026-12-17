@@ -108,8 +108,10 @@ assert.match(plan, /Rollback\/recovery:/i);
 assert.match(plan, /one-screen spec/i);
 assert.match(finance, /request fingerprint.*customer, charge, currency, amount, and operation/i);
 assert.match(finance, /replay after refund/i);
-assert.match(finance, /exact commands and result output/i);
+assert.match(finance, /record outputs for real concurrency/i);
 assert.match(finance, /31 Jan.*28\/29 Feb.*31 Mar/);
+assert.match(finance, /opaque, tenant-bound snapshots/i);
+assert.match(finance, /pagination\/cursor validation.*tenant isolation/i);
 assert.match(aiPolicy, /require the approved financial\s+spec-lite.*before the first code change/s);
 assert.ok(/money\/payment\/auth\/financial-data.*spec-lite; see `plan\.md`/i.test(floor));
 

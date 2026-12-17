@@ -8,11 +8,8 @@ and points to canonical guidance by absolute path.
 
 ## Ironclad routing
 
-For non-routine work, check the current context first. If routing guidance
-is not already loaded, search `{{CONTENT_DIR}}/task-routing.md` for the
-matching behavior; do not load the full table. Read its primary and only
-directly applicable risk overlays. Skip supporting files for unmatched
-topics, and do not reopen files already present in context.
+For non-routine work, check context, then search `{{CONTENT_DIR}}/task-routing.md` for the matching behavior; do not load the full table.
+Read its primary and only directly applicable risk overlays. Skip unmatched support and do not reopen files already present in context.
 
 Read `.ironclad` for the project level; absent a valid value, use `core`.
 `full` adds support for matched routes; `max` also applies the existing
