@@ -3,20 +3,21 @@
 Notable changes to Ironclad are recorded here. Dates are omitted where the source
 history does not establish a reliable release date.
 
-## 4.0.0 — Unreleased
+## 3.2.0
 
-- Add financial design guidance for exact money, transaction state, ledgers, Pix,
-  cards, and financial telemetry.
-- Add risk-based model tiers, harness-specific sandbox and MCP guidance, and an
-  observability review lens selected for relevant changes.
-- Add `ironclad check`, safer project initialization, a blinded evaluation harness,
-  and installer dry-run, non-interactive, and restore-aware uninstall options.
-- Add JavaScript/TypeScript Semgrep rules and an executable Node financial test
-  contract with synthetic fixtures.
-- Add a source register and controls map. Regulatory and scheme applicability still
-  requires review for each product, participant, contract, and release date.
-- No external model evaluation, legal review, or production credentialed integration
-  is claimed by this unreleased version.
+- Add v4 financial guidance for Pix and cards, referencing Brazilian Central Bank
+  controls whose applicability and effective dates require verification per
+  product, participant, and contract. Includes explicit states, bound idempotency,
+  anchored recurrence, telemetry canaries, and a synthetic in-memory contract.
+- Also add risk-based guidance, harness-specific sandbox notes, `ironclad check`,
+  safer project initialization, installer options, Semgrep rules, and LF text
+  normalization across the repository.
+- Blind M14 v2: Codex 5.33 to 0.83 and Copilot 6.67 to 2.83 critical bugs; the
+  predeclared reduction of at least 2 was met in both harnesses. Limits: n=3, one
+  prompt, baselines varied between rounds, time overhead +131% and +112%, and a
+  synthetic fixture without a real PSP.
+- These results do not establish production effectiveness, regulatory compliance,
+  or real-PSP behavior.
 
 ## 3.0.0
 
