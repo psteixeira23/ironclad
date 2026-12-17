@@ -1,0 +1,6 @@
+content/** text eol=lf
+adapters/** text eol=lf
+plugins/** text eol=lf
+plugins/**/*.png -text
+*.md text eol=lf
+*.template text eol=lf

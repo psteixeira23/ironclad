@@ -51,7 +51,11 @@ const selectedFinancialGuidance = [
   'content/plan.md',
 ];
 const financialContextBytes = selectedFinancialGuidance.reduce((total, relativePath) => (
-  total + Buffer.byteLength(fs.readFileSync(path.join(__dirname, '..', '..', relativePath), 'utf8'), 'utf8')
+  total + Buffer.byteLength(
+    // Windows checkouts may expand LF to CRLF; measure the guidance content, not checkout line endings.
+    fs.readFileSync(path.join(__dirname, '..', '..', relativePath), 'utf8').replace(/\r\n/g, '\n'),
+    'utf8'
+  )
 ), 0);
 const maxFinancialContextBytes = 39251;
 assert.ok(
