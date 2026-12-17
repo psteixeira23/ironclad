@@ -101,12 +101,11 @@ Ironclad keeps the actual rules in one place in this repository, [`content/`](co
 | OpenAI Codex   | Concise global `AGENTS.md` and on-demand native skill; loaded instruction files have a size cap, see `adapters/codex/README.md`                 |
 
 Installer automation options, restore behavior, and offline mirror instructions
-are documented in [`installer/README.md`](installer/README.md). Institutional
-adoption questions and the current financial source boundary are documented in
-[`docs/institutional-adoption.md`](docs/institutional-adoption.md) and
-[`docs/controls-map.md`](docs/controls-map.md). A SHA-256 checksum should be
-published with each release archive; no checksum is published for this unreleased
-working tree.
+are documented in [`installer/README.md`](installer/README.md). Financial rail
+guidance and its source status are documented in
+[`content/payment-rails-detail.md`](content/payment-rails-detail.md). A SHA-256
+checksum should be published with each release archive; no checksum is published
+for this unreleased working tree.
 
 ## Getting started
 
