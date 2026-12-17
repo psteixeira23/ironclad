@@ -28,4 +28,9 @@ The scorer accepts only a compact, source-free record. Keep full code, prompts, 
 
 ## Current status
 
-The protocol and scorer are reproducible artifacts. No v4 comparative run is claimed by this repository until a completed, reviewed `results.json` and dated report are added.
+The protocol and scorer are reproducible artifacts. The M14 changes to
+guidance and the in-memory contract have not been evaluated in a new blind
+comparative run. A green fixture suite or CI is not an effectiveness result.
+Do not claim effectiveness until the same design, reviewer setup, scoring
+rubric, and preregistered threshold are used in a completed, reviewed
+`results.json` and dated report.

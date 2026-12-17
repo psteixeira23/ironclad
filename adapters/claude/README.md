@@ -18,6 +18,12 @@ relative markdown links from within the skill's own directory.
 - `/ironclad pr-review` reads `pr-review.md` and runs the multi-lens
   pull request review workflow.
 
+Financial work routes to `finance.md` and only the applicable overlays.
+`backend-detail.md` and `payment-rails-detail.md` hold longer guidance and
+are read by reference for the matching backend or Pix/card concern. The
+financial contract shipped in this repository is synthetic and in memory;
+it is not evidence about a real payment service.
+
 An explicit topic reads only the file(s) named. `ai-usage-policy.md` and
 `language.md` are not added by default; `ai-usage-policy.md` loads only
 when the task matches the plan-first row in `task-routing.md`, which

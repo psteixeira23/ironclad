@@ -6,8 +6,9 @@ Run the local regression fixtures with a pinned Semgrep CLI:
 semgrep --config checks/semgrep/rules.yml --test checks/semgrep/tests/rules.test.js
 ```
 
-This small JavaScript/TypeScript pack checks two syntactic patterns: floating
-coercion of money-named values and sensitive keys in structured logger calls. It
+This small JavaScript/TypeScript pack checks two syntactic patterns: numeric
+coercion of money-named values (`Number`, `parseFloat`, `parseInt`, or unary
+plus) and sensitive keys in structured logger calls. It
 does not attempt to infer webhook verification because middleware and provider
 signature schemes vary; that control needs provider-specific code review and
 behavior tests. The logger rule cannot prove that a secret never reaches logs

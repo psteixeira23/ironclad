@@ -56,10 +56,12 @@ Ironclad keeps the actual rules in one place in this repository, [`content/`](co
   | `before-reporting.md` | Checklist before reporting a task done: tests actually run, nothing stubbed or TODO, every symbol confirmed, change kept in scope.            |
   | `intensity.md`        | The three intensity levels (core, full, max) and how the active level is selected.                                                           |
   | `architecture.md`     | Paradigm-aware design, dependency direction, SOLID when it fits.                                                                                                 |
-  | `backend.md`          | Server-side validation, IDOR, mass assignment, error handling, sessions, passwords, CSRF, CORS, SSRF, path traversal, dynamic code execution. |
-  | `finance.md`          | Exact money, financial dates, immutable ledgers, transaction state, authorization, and audit invariants. |
+  | `backend.md`          | Server-side validation, ownership, and safe identity lookup for service boundaries. |
+  | `backend-detail.md`   | On-demand backend details for HTTP contracts, sessions, CSRF, CORS, SSRF, dynamic code, and paths. |
+  | `finance.md`          | Integer minor units, anchored dates, transaction state transitions, bound idempotency, webhook replay, authorization, and audit invariants. |
   | `model-tiers.md`      | Risk-based model assignment, independent review, and evidence requirements without vendor-specific defaults. |
-  | `payment-rails.md`    | Pix and card payment design controls, with source checks and explicit verification flags. |
+  | `payment-rails.md`    | Core payment-rail webhook controls; points to on-demand Pix and card details. |
+  | `payment-rails-detail.md` | Pix rules P1–P26 and card rules C1–C12, loaded only for a matching rail control. |
   | `frontend.md`         | XSS/output escaping, client-side storage, third-party script integrity, component structure.                                                  |
   | `database.md`         | Schema design, indexing, N+1 prevention, migrations, Row Level Security, preventing duplicate records under concurrency.                      |
   | `concurrency.md`      | Check-then-act in both shapes, atomic conditional updates, pessimistic and optimistic locking, concurrency testing.                           |
@@ -164,6 +166,10 @@ that every risk is identified. See `content/intensity.md`.
 ## Versioning
 
 Version bumps are automatic, based on Conventional Commits (see `content/commits.md`): a `fix` commit bumps the patch number, a `feat` commit bumps minor, and a breaking-change marker bumps major. This happens locally, in a `pre-push` git hook, not in CI.
+
+The hook reads the remote ref from Git's pre-push input and creates a release
+commit only when the destination is `refs/heads/main`; pushes to feature
+branches do not change `VERSION` or the plugin manifest.
 
 One-time setup per machine or fresh clone, from the repository root
 (the three scripts are already executable in git, no `chmod` needed):

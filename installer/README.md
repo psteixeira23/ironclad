@@ -37,6 +37,8 @@ installer's recorded version and preserves locally changed files.
    (created if missing, overwritten if present). This is the canonical
    shared copy every adapter's file-path references point to. Re-running
    the installer refreshes it.
+   Longer backend and Pix/card guidance is copied too, but the routing
+   instructions load those detail files only for matching tasks.
 3. **Claude Code**: creates `~/.claude/skills/ironclad/`, writes
    `SKILL.md` from the adapter template, and copies every `content/*.md`
    file into that same folder.

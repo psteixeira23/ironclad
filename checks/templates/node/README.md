@@ -21,6 +21,11 @@ its provider, payload, and charge. State transitions and ledger effects are
 atomic; a refund appends a compensating entry linked to the original debit.
 `afterDate` is the previous scheduled local due date; keep the original
 `anchorDay` after clamping a short month. Amounts and currency are explicit.
+The reference recurrence uses `America/Sao_Paulo` with a `00:00` local
+cutoff: an anchor on 31 January yields 28 February (29 in a leap year),
+then returns to 31 March. Contract cases also cover invalid transitions
+without mutation, conflicting key reuse, hostile token strings, concurrent
+debits, and replaying a settled webhook after refund.
 
 Run the contract in CI with the project's native Node version:
 

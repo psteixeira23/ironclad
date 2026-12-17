@@ -11,6 +11,14 @@ consult `task-routing.md` and the selected guidance under
 That path must exist and be readable in the CLI environment; it may not be
 available in remote environments.
 
+The global instructions tell Copilot to search for the matching route,
+load only its primary guidance and directly applicable risk overlays, and
+open longer detail files only when the task requires them. The financial
+context-size regression test measures the same 12-file selection as its
+52,713-byte baseline; its current target is at most 42,000 UTF-8 bytes.
+This is a byte count, not a token count. Financial tests are synthetic and
+do not establish service effectiveness.
+
 The installer wraps this adapter's contribution in
 `<!-- IRONCLAD START -->` / `<!-- IRONCLAD END -->` markers so re-running
 it replaces only that block and leaves the rest of the user's

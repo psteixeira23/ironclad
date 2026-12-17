@@ -10,12 +10,12 @@ installed, invoke it in Claude Code with `/sirclad:ironclad`.
 ## What is bundled
 
 A baseline of AI-use, language, security, and data-protection rules that
-loads for every task (`floor.md`), plus files on architecture, backend,
-frontend, database design, concurrency, testing, debugging, refactoring,
-commit messages, observability, resilience, mobile, data/ML, operations,
-personal-data protection, and code review, each loaded only when the
-task at hand matches it. `intensity.md` describes the three levels of
-depth the guidance can run at: core, full, and max.
+loads for every task (`floor.md`), plus topic files that load when matched.
+Financial guidance covers integer cents, anchored recurrence, charge-state
+transitions, bound idempotency, and webhook replay. Longer backend and
+Pix/card catalogs load only by reference when relevant. The bundled
+financial contract is synthetic and makes no claim about a real service or
+effectiveness. `intensity.md` describes core, full, and max.
 
 ## What this plugin does not include
 
