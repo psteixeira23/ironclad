@@ -25,7 +25,7 @@ function run() {
   // install.js is interactive; "4" selects all harnesses. execFileSync
   // throws if the installer exits non-zero, which fails the test.
   execFileSync('node', [INSTALL_JS], {
-    input: '4\n',
+    input: '4\ny\ny\nN\n',
     env,
     stdio: ['pipe', 'pipe', 'pipe'],
   });

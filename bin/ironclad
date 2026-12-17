@@ -216,6 +216,11 @@ function runInit(args) {
     path.join(targetDir, '.github', 'muse-instructions.md'),
   ];
   try {
+    const legacyIntensityPath = path.join(targetDir, '.ironclad');
+    const legacyIntensityStat = lstatIfPresent(legacyIntensityPath);
+    if (legacyIntensityStat?.isFile()) {
+      throw new Error(`Legacy intensity configuration found at ${legacyIntensityPath}. Preserve its contents, create the .ironclad directory, move the level line to .ironclad/config, then rerun init.`);
+    }
     const sourceDir = resolveContentSource();
     const files = listContentFiles(sourceDir);
     const version = readContentVersion(sourceDir);

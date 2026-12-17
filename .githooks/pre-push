@@ -1,114 +1,91 @@
 #!/usr/bin/env bash
-#
-# Ironclad pre-push hook.
-#
-# Bumps VERSION based on Conventional Commit types found in the commits
-# being pushed, since the last version-bump commit. fix -> patch,
-# feat -> minor, a breaking-change marker (! after type/scope, in the
-# commit subject) -> major. A "BREAKING CHANGE:" footer is not read; the
-# subject's `!` is the only major trigger. Highest-severity type found
-# wins.
-#
-# If the most recent commit is already a version-bump commit, this hook
-# does nothing, that is how it avoids looping when you push a second
-# time after the bump.
-#
-# After bumping, it also rebuilds plugins/ironclad (scripts/build-plugin.js)
-# so plugin.json's version stays equal to VERSION, and includes that in the
-# same release commit.
-#
-# One-time setup per machine: git config core.hooksPath .githooks
-
+# Bump VERSION from Conventional Commit subjects in the exact refs Git is
+# pushing. Configure once with: git config core.hooksPath .githooks
 set -euo pipefail
 
-# Git sends one line per pushed ref: local ref/SHA followed by remote
-# ref/SHA. Release bumps are only made when this push targets main.
-pushes_main=false
-while IFS=' ' read -r _local_ref _local_sha remote_ref _remote_sha; do
+main_local_sha=''
+main_remote_sha=''
+while IFS=' ' read -r local_ref local_sha remote_ref remote_sha; do
   if [[ "$remote_ref" == "refs/heads/main" ]]; then
-    pushes_main=true
+    main_local_sha="$local_sha"
+    main_remote_sha="$remote_sha"
   fi
 done
+[[ -n "$main_local_sha" ]] || exit 0
 
-if [[ "$pushes_main" != true ]]; then
-  exit 0
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+is_zero_sha() { [[ "$1" =~ ^0+$ ]]; }
+git cat-file -e "${main_local_sha}^{commit}"
+if ! is_zero_sha "$main_remote_sha"; then
+  git cat-file -e "${main_remote_sha}^{commit}"
 fi
 
-REPO_ROOT="$(git rev-parse --show-toplevel)"
-VERSION_FILE="$REPO_ROOT/VERSION"
-BUMP_COMMIT_PREFIX="chore(release):"
-
-last_subject="$(git log -1 --pretty=%s)"
-if [[ "$last_subject" == "$BUMP_COMMIT_PREFIX"* ]]; then
-  exit 0
+# A release must never absorb an unrelated staged or unstaged change.
+if ! git diff --quiet --ignore-submodules --; then
+  echo 'pre-push: working tree changes detected; commit or stash them before pushing main.' >&2
+  exit 1
+fi
+if ! git diff --cached --quiet --ignore-submodules --; then
+  echo 'pre-push: staged changes detected; commit or unstage them before pushing main.' >&2
+  exit 1
 fi
 
-last_bump_commit="$(git log --grep="^${BUMP_COMMIT_PREFIX}" --pretty=%H -1 || true)"
-if [[ -n "$last_bump_commit" ]]; then
-  range="${last_bump_commit}..HEAD"
+last_subject="$(git log -1 --pretty=%s "$main_local_sha")"
+[[ "$last_subject" == chore\(release\):* ]] && exit 0
+
+if is_zero_sha "$main_remote_sha"; then
+  subjects="$(git log --reverse --format=%s "$main_local_sha")"
 else
-  range="HEAD"
+  subjects="$(git log --reverse --format=%s "${main_remote_sha}..${main_local_sha}")"
 fi
+[[ -n "$subjects" ]] || exit 0
 
-subjects="$(git log "$range" --pretty=%s || true)"
-
-if [[ -z "$subjects" ]]; then
-  exit 0
-fi
-
-bump="none"
-
+bump=none
 while IFS= read -r subject; do
   if [[ "$subject" =~ ^[a-zA-Z]+(\([a-zA-Z0-9_-]+\))?!: ]]; then
-    bump="major"
-    break
+    bump=major; break
   fi
   if [[ "$subject" =~ ^feat(\([a-zA-Z0-9_-]+\))?: ]]; then
-    if [[ "$bump" != "major" ]]; then
-      bump="minor"
-    fi
-  fi
-  if [[ "$subject" =~ ^fix(\([a-zA-Z0-9_-]+\))?: ]]; then
-    if [[ "$bump" == "none" ]]; then
-      bump="patch"
-    fi
+    [[ "$bump" == major ]] || bump=minor
+  elif [[ "$subject" =~ ^fix(\([a-zA-Z0-9_-]+\))?: ]]; then
+    [[ "$bump" != none ]] || bump=patch
   fi
 done <<< "$subjects"
-
-if [[ "$bump" == "none" ]]; then
-  exit 0
+[[ "$bump" != none ]] || exit 0
+if [[ "$(git rev-parse HEAD)" != "$main_local_sha" ]]; then
+  echo 'pre-push: main SHA is not HEAD; check out the pushed commit before creating a release bump.' >&2
+  exit 1
 fi
 
-current_version="$(cat "$VERSION_FILE" | tr -d '[:space:]')"
+version_file="$repo_root/VERSION"
+current_version="$(tr -d '[:space:]' < "$version_file")"
 IFS='.' read -r major minor patch <<< "$current_version"
-
 case "$bump" in
-  major)
-    major=$((major + 1)); minor=0; patch=0
-    ;;
-  minor)
-    minor=$((minor + 1)); patch=0
-    ;;
-  patch)
-    patch=$((patch + 1))
-    ;;
+  major) major=$((major + 1)); minor=0; patch=0 ;;
+  minor) minor=$((minor + 1)); patch=0 ;;
+  patch) patch=$((patch + 1)) ;;
 esac
-
 new_version="${major}.${minor}.${patch}"
-echo "$new_version" > "$VERSION_FILE"
+printf '%s\n' "$new_version" > "$version_file"
 
-if [[ -f "$REPO_ROOT/scripts/build-plugin.js" ]]; then
-  node "$REPO_ROOT/scripts/build-plugin.js" >/dev/null
-  git -C "$REPO_ROOT" add plugins/
+release_paths=(VERSION)
+if [[ -f "$repo_root/scripts/build-plugin.js" ]]; then
+  node "$repo_root/scripts/build-plugin.js" >/dev/null
+  release_paths+=(plugins/)
 fi
 
-git -C "$REPO_ROOT" add VERSION
-git -C "$REPO_ROOT" commit -m "${BUMP_COMMIT_PREFIX} ${new_version}" --quiet
+# Stage and commit only generated release artifacts; pre-existing index state
+# was rejected above, and pathspecs keep the release commit bounded.
+git add -- "${release_paths[@]}"
+git diff --cached --check -- "${release_paths[@]}"
+git diff --cached --quiet -- "${release_paths[@]}" && {
+  echo 'pre-push: release artifacts did not change; refusing empty release commit.' >&2
+  exit 1
+}
+git commit --only "${release_paths[@]}" -m "chore(release): ${new_version}" --quiet
 
-echo ""
-echo "Ironclad version bumped: ${current_version} -> ${new_version} (${bump})"
-echo "This push was stopped so the bump commit could be created."
-echo "Run 'git push' again to push your changes plus the version bump."
-echo ""
-
+printf '\nIronclad version bumped: %s -> %s (%s)\n' "$current_version" "$new_version" "$bump"
+printf 'This push was stopped so the bump commit could be created. Push again to send it.\n\n'
 exit 1

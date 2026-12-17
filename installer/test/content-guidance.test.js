@@ -56,7 +56,7 @@ const financialContextBytes = selectedFinancialGuidance.reduce((total, relativeP
     'utf8'
   )
 ), 0);
-const maxFinancialContextBytes = 39251;
+const maxFinancialContextBytes = 39212;
 assert.ok(
   financialContextBytes <= maxFinancialContextBytes,
   `financial Copilot guidance is ${financialContextBytes} UTF-8 bytes; must not exceed ${maxFinancialContextBytes}`

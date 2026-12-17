@@ -24,7 +24,7 @@ function run(home, input) {
 
 function wordContainingAllDoesNotInstallEverything() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-sel-'));
-  const result = run(home, 'small\nN\n');
+  const result = run(home, 'small\ny\nn\nN\n');
   assert.strictEqual(result.status, 0, '"small": expected exit 0 (content-only refresh)');
   assert.ok(
     !fs.existsSync(path.join(home, '.claude', 'skills', 'ironclad')),
@@ -47,7 +47,7 @@ function wordContainingAllDoesNotInstallEverything() {
 
 function unknownTokenIsReported() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-sel-'));
-  const result = run(home, '1,x\n');
+  const result = run(home, '1,x\ny\nn\nN\n');
   assert.strictEqual(result.status, 0, '"1,x": expected exit 0 (1 is valid)');
   assert.ok(
     /unrecognized entry.*x/i.test(result.stdout),
@@ -63,7 +63,7 @@ function unknownTokenIsReported() {
 
 function invalidOnlySelectionRefreshesContentAndCliWithoutEditingPath() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-sel-'));
-  const result = run(home, 'x\nN\n');
+  const result = run(home, 'x\ny\nN\n');
   assert.strictEqual(result.status, 0, '"x": expected exit 0 (content and CLI refresh)');
   assert.ok(/unrecognized entry: x/i.test(result.stdout), '"x": expected an explicit warning');
   assert.ok(fs.existsSync(path.join(home, '.ironclad', 'content', 'ai-usage-policy.md')));
@@ -76,7 +76,7 @@ function invalidOnlySelectionRefreshesContentAndCliWithoutEditingPath() {
   if (process.platform !== 'win32') {
     assert.ok(!fs.existsSync(path.join(home, '.zshrc')), 'answer N must leave PATH configuration untouched');
   }
-  const second = run(home, 'x\nN\n');
+  const second = run(home, 'x\ny\nN\n');
   assert.strictEqual(second.status, 0, 'second "x" refresh should remain successful');
   assert.deepStrictEqual(
     readTextBuffer(path.join(home, '.ironclad', 'content', 'ai-usage-policy.md')),

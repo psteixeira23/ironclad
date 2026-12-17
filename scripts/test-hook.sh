@@ -34,9 +34,10 @@ setup_repo() {
 
 run_hook() {
   local remote_ref="${1:-refs/heads/main}" local_ref="${2:-refs/heads/test}"
-  local local_sha="$(git rev-parse HEAD)"
-  printf '%s %s %s %s\n' "$local_ref" "$local_sha" "$remote_ref" \
-    '0000000000000000000000000000000000000000' | bash .githooks/pre-push >/dev/null 2>&1
+  local local_sha="${3:-$(git rev-parse HEAD)}"
+  local remote_sha="${4:-$(git rev-list --max-parents=0 HEAD | tail -n 1)}"
+  printf '%s %s %s %s\n' "$local_ref" "$local_sha" "$remote_ref" "$remote_sha" \
+    | bash .githooks/pre-push >/dev/null 2>&1
 }
 
 # A `feat` pushed to any feature branch must not change files or create a commit,
@@ -158,3 +159,55 @@ test_plugin_sync_bump 9.9.0 "feat: add a capability" 9.10.0
 test_plugin_sync_bump 9.9.0 "feat!: breaking change" 10.0.0
 
 echo "hook test passed: plugin version tracks patch, minor, and major bumps in isolated histories"
+
+# A commit after the pushed SHA must not influence the release decision.
+d="$(setup_repo 1.0.0)"; cd "$d"
+remote_sha="$(git rev-parse HEAD)"
+git commit -q --allow-empty -m "docs: pushed documentation"
+pushed_sha="$(git rev-parse HEAD)"
+git commit -q --allow-empty -m "feat: not part of this push"
+unrelated_head="$(git rev-parse HEAD)"
+run_hook refs/heads/main refs/heads/feature-test "$pushed_sha" "$remote_sha"
+[ "$(read_version)" = "1.0.0" ] || fail "hook must classify commits through the received local SHA"
+[ "$(git rev-parse HEAD)" = "$unrelated_head" ] || fail "SHA-scoped no-bump hook must not create a commit"
+rm -rf "$d"
+
+# A bump is refused if the received main SHA is not the checked-out HEAD.
+d="$(setup_repo 1.0.0)"; cd "$d"
+remote_sha="$(git rev-parse HEAD)"
+git commit -q --allow-empty -m "fix: pushed commit"
+pushed_sha="$(git rev-parse HEAD)"
+git commit -q --allow-empty -m "docs: later local commit"
+head_before="$(git rev-parse HEAD)"
+if run_hook refs/heads/main refs/heads/feature-test "$pushed_sha" "$remote_sha"; then
+  fail "hook must refuse to create a bump detached from the received main SHA"
+fi
+[ "$(read_version)" = "1.0.0" ] || fail "non-HEAD received SHA must leave VERSION unchanged"
+[ "$(git rev-parse HEAD)" = "$head_before" ] || fail "non-HEAD received SHA must not create a commit"
+rm -rf "$d"
+
+# A staged unrelated file blocks the push and must never enter a release commit.
+d="$(setup_repo 1.0.0)"; cd "$d"
+remote_sha="$(git rev-parse HEAD)"
+git commit -q --allow-empty -m "fix: release candidate"
+pushed_sha="$(git rev-parse HEAD)"
+printf 'user work\n' > unrelated.txt
+git add unrelated.txt
+head_before="$(git rev-parse HEAD)"
+if run_hook refs/heads/main refs/heads/feature-test "$pushed_sha" "$remote_sha"; then
+  fail "staged unrelated work must reject a main push"
+fi
+[ "$(read_version)" = "1.0.0" ] || fail "dirty-index refusal must leave VERSION unchanged"
+[ "$(git rev-parse HEAD)" = "$head_before" ] || fail "dirty-index refusal must not create a release commit"
+[ "$(git diff --cached --name-only)" = "unrelated.txt" ] || fail "dirty-index refusal must preserve the staged file"
+rm -rf "$d"
+
+# Release commits contain only generated release artifacts.
+d="$(setup_repo 1.0.0)"; cd "$d"
+git commit -q --allow-empty -m "fix: release candidate"
+run_hook
+release_files="$(git diff-tree --no-commit-id --name-only -r HEAD | sort)"
+[ "$release_files" = "VERSION" ] || fail "release commit must contain VERSION and plugin outputs only; got: $release_files"
+rm -rf "$d"
+
+echo "hook test passed: received SHAs, staged-work refusal, and release path allowlist"

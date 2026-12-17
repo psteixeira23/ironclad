@@ -11,7 +11,7 @@ const { installerTestEnv, installedCliPaths, readText } = require('./test-utils'
 const ROOT = path.join(__dirname, '..', '..');
 const INSTALL = path.join(ROOT, 'installer', 'install.js');
 
-function run(home, input = '3\nN\n') {
+function run(home, input = '3\ny\nN\n') {
   return spawnSync('node', [INSTALL], {
     input,
     env: installerTestEnv(home, { shell: 'zsh' }),
@@ -47,7 +47,7 @@ function unownedSkillIsNeverOverwritten() {
   const contentDir = path.join(home, '.ironclad', 'content');
   fs.mkdirSync(contentDir, { recursive: true });
   fs.writeFileSync(path.join(contentDir, 'local-policy.md'), 'Preserve me.\n');
-  const initial = run(home, '1\nN\n');
+  const initial = run(home, '1\ny\nn\nN\n');
   assert.strictEqual(initial.status, 0, initial.stderr || 'initial Claude install failed');
   const cliPaths = installedCliPaths(home);
   for (const cliPath of cliPaths) fs.writeFileSync(cliPath, 'user command\n');

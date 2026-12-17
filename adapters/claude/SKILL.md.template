@@ -29,8 +29,8 @@ Determine the active level, highest precedence first:
 
 1. An explicit `/ironclad core`, `/ironclad full`, or `/ironclad max`
    typed this session.
-2. An `.ironclad` file at the project root whose first non-empty,
-   non-comment line names the level.
+2. The `.ironclad/config` file at the project root whose first non-empty,
+   non-comment line names a level. A legacy `.ironclad` regular file needs manual migration; `ironclad init` preserves it and explains how to move its level line.
 3. The default, `core`, if neither is present.
 
 Then apply it when reading `task-routing.md`: at `core`, read the
