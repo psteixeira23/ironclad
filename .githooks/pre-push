@@ -21,6 +21,19 @@
 
 set -euo pipefail
 
+# Git sends one line per pushed ref: local ref/SHA followed by remote
+# ref/SHA. Release bumps are only made when this push targets main.
+pushes_main=false
+while IFS=' ' read -r _local_ref _local_sha remote_ref _remote_sha; do
+  if [[ "$remote_ref" == "refs/heads/main" ]]; then
+    pushes_main=true
+  fi
+done
+
+if [[ "$pushes_main" != true ]]; then
+  exit 0
+fi
+
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 VERSION_FILE="$REPO_ROOT/VERSION"
 BUMP_COMMIT_PREFIX="chore(release):"

@@ -30,19 +30,41 @@ setup_repo() {
   echo "$dir"
 }
 
-run_hook() { bash .githooks/pre-push >/dev/null 2>&1; }
+run_hook() {
+  local remote_ref="${1:-refs/heads/main}" local_ref="${2:-refs/heads/test}"
+  local local_sha="$(git rev-parse HEAD)"
+  printf '%s %s %s %s\n' "$local_ref" "$local_sha" "$remote_ref" \
+    '0000000000000000000000000000000000000000' | bash .githooks/pre-push >/dev/null 2>&1
+}
 
-# feat -> minor
+# A `feat` pushed to any feature branch must not change files or create a commit,
+# even when the local ref is named main.
+d="$(setup_repo 1.0.0)"; cd "$d"
+git commit -q --allow-empty -m "feat: feature branch change"
+feature_head="$(git rev-parse HEAD)"
+run_hook refs/heads/feat/ironclad-v4 refs/heads/main
+[ "$(cat VERSION)" = "1.0.0" ] || fail "feature push must not bump VERSION, got $(cat VERSION)"
+[ "$(git rev-parse HEAD)" = "$feature_head" ] || fail "feature push must not create a release commit"
+
+# A `feat` pushed to main must still bump minor, even when the local ref is a
+# feature branch.
 d="$(setup_repo 1.0.0)"; cd "$d"
 git commit -q --allow-empty -m "feat: add a thing"
-run_hook
-[ "$(cat VERSION)" = "1.1.0" ] || fail "feat 1.0.0 -> 1.1.0, got $(cat VERSION)"
+run_hook refs/heads/main refs/heads/feat/ironclad-v4
+[ "$(cat VERSION)" = "1.1.0" ] || fail "main feat 1.0.0 -> 1.1.0, got $(cat VERSION)"
+[ "$(git log -1 --format=%s)" = "chore(release): 1.1.0" ] || fail "main feat push must create a release commit"
 
-# fix -> patch
+# fix -> patch (main)
 d="$(setup_repo 1.0.0)"; cd "$d"
 git commit -q --allow-empty -m "fix: a bug"
 run_hook
 [ "$(cat VERSION)" = "1.0.1" ] || fail "fix 1.0.0 -> 1.0.1, got $(cat VERSION)"
+
+# feat -> minor (main)
+d="$(setup_repo 1.0.0)"; cd "$d"
+git commit -q --allow-empty -m "feat: add a thing"
+run_hook
+[ "$(cat VERSION)" = "1.1.0" ] || fail "feat 1.0.0 -> 1.1.0, got $(cat VERSION)"
 
 # breaking -> major
 d="$(setup_repo 1.2.3)"; cd "$d"
@@ -70,7 +92,7 @@ run_hook
 run_hook
 [ "$(cat VERSION)" = "1.1.0" ] || fail "second run should not re-bump, got $(cat VERSION)"
 
-echo "hook test passed: bump logic correct for fix, feat, breaking, none, idempotent"
+echo "hook test passed: main-only version bumps for fix, feat, breaking, none, idempotent"
 
 # Keep the plugin-sync repository synthetic too: only the baseline release
 # and the commit under test exist after setup, so the real branch history
@@ -107,7 +129,7 @@ test_plugin_sync_bump() {
   fake_home="$(mktemp -d)"
   cd "$fixture_dir" || exit 1
   git commit -q --allow-empty -m "$subject"
-  HOME="$fake_home" USERPROFILE="$fake_home" bash .githooks/pre-push >/dev/null 2>&1
+  HOME="$fake_home" USERPROFILE="$fake_home" run_hook refs/heads/main refs/heads/feature-test
   plugin_version="$(node -e "console.log(require('./plugins/ironclad/.claude-plugin/plugin.json').version)")"
   [ "$(cat VERSION)" = "$expected_version" ] || \
     fail "plugin-sync $subject: expected VERSION $expected_version, got $(cat VERSION)"
@@ -115,6 +137,19 @@ test_plugin_sync_bump() {
     fail "plugin-sync $subject: plugin.json expected $expected_version, got $plugin_version"
   rm -rf "$fixture_dir" "$fake_home"
 }
+
+# A feature push must leave both release files and Git history untouched.
+fixture_dir="$(setup_plugin_repo 9.9.0)"; cd "$fixture_dir"
+git commit -q --allow-empty -m "feat: feature branch change"
+feature_head="$(git rev-parse HEAD)"
+plugin_path="plugins/ironclad/.claude-plugin/plugin.json"
+plugin_before="$(cat "$plugin_path")"
+fake_home="$(mktemp -d)"
+HOME="$fake_home" USERPROFILE="$fake_home" run_hook refs/heads/feat/ironclad-v4 refs/heads/main
+[ "$(cat VERSION)" = "9.9.0" ] || fail "feature push must not change VERSION"
+[ "$(cat "$plugin_path")" = "$plugin_before" ] || fail "feature push must not change plugin.json"
+[ "$(git rev-parse HEAD)" = "$feature_head" ] || fail "feature push must not create a release commit"
+rm -rf "$fixture_dir" "$fake_home"
 
 test_plugin_sync_bump 9.9.0 "fix: a bug" 9.9.1
 test_plugin_sync_bump 9.9.0 "feat: add a capability" 9.10.0
