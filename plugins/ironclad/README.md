@@ -7,6 +7,11 @@ before non-trivial, cross-cutting, or risk-bearing software work.
 `task-routing.md`'s table, instead of loading everything at once. Once
 installed, invoke it in Claude Code with `/sirclad:ironclad`.
 
+For project-specific intensity, use `.ironclad/config` with `core`, `full`,
+or `max`; without a valid value, the default is `core`. A legacy regular
+file named `.ironclad` needs manual migration and is never interpreted as
+configuration by this plugin.
+
 ## What is bundled
 
 A baseline of AI-use, language, security, and data-protection rules that

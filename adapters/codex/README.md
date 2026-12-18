@@ -34,3 +34,8 @@ OpenAI's Codex documentation is the source of truth for the current size
 cap and for global-scope `AGENTS.md` import support. Check there before
 changing this adapter's size-handling or assumptions about how
 `~/.codex/AGENTS.md` is loaded.
+
+For project-specific intensity, use `.ironclad/config` with `core`, `full`,
+or `max`; without a valid setting, the default is `core`. A legacy regular
+file named `.ironclad` is not read as configuration. `ironclad init` leaves
+it intact and prints manual migration instructions.

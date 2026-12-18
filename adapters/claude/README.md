@@ -6,6 +6,12 @@ This adapter installs Ironclad as a Claude Code skill at
 folder, since Claude Code skills support supporting files referenced by
 relative markdown links from within the skill's own directory.
 
+For project-specific intensity, the skill reads the first non-comment level
+in `.ironclad/config`; without a valid value it uses `core`. A legacy
+regular file named `.ironclad` is not interpreted as configuration. Run
+`ironclad init` for migration instructions, then preserve its contents and
+move the level line to `.ironclad/config` yourself.
+
 ## Usage
 
 - `/ironclad` with no argument shows a short index of the bundled content

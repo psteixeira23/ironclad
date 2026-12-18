@@ -117,7 +117,7 @@ cd ironclad/installer
 node install.js
 ```
 
-The installer asks which harness(es) to set up (pressing Enter with no input installs all three, same as typing "4") and installs at the global scope. No project-specific configuration is required. If Claude Code is selected, it then asks whether to write `floor.md` into your global `~/.claude/CLAUDE.md` (default yes on an empty answer), so the floor loads every session instead of only when the skill is invoked; it also asks whether to add its bin directory to your `PATH` (default no on an empty answer). See `installer/README.md` for exactly what each prompt writes.
+The installer asks which harness(es) to set up and requires a separate, explicit `y` confirmation before changing files. EOF, a blank answer, or a typo cancels without mutation. If Claude Code is selected, it separately asks whether to write `floor.md` into your global `~/.claude/CLAUDE.md`; only an explicit `y` opts in. On macOS/Linux it also offers to add its bin directory to `PATH`; that change likewise requires an explicit `y`. See [`installer/README.md`](installer/README.md) for consent, rollback, and recovery details.
 
 If `ironclad --version` does not work afterward, the `ironclad` command's bin directory is not on your `PATH` yet. The installer prints the exact line to add (e.g. `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc` on macOS/Linux); run it, or open a new shell after adding it another way.
 
@@ -127,7 +127,7 @@ Run this inside each project where Ironclad should apply:
 ironclad init
 ```
 
-This writes or updates a demarcated block in `CLAUDE.md`, `AGENTS.md`, and `.github/muse-instructions.md`, and copies canonical rules to `.ironclad/ironclad-content/`. The version and SHA-256 are declared in each block. It works from a repository checkout without a personal `~/.ironclad` installation, preserves text outside the managed blocks, and is safe to re-run. Use `--path <dir>` to target another project directory.
+This writes or updates a demarcated block in `CLAUDE.md`, `AGENTS.md`, and `.github/muse-instructions.md`, and copies canonical rules to `.ironclad/ironclad-content/`. The version and SHA-256 are declared in each block. It works from a repository checkout without a personal `~/.ironclad` installation, preserves text outside the managed blocks, and is safe to re-run. Use `--path <dir>` to target another project directory. Project intensity is read from `.ironclad/config` (first non-comment line: `core`, `full`, or `max`; default `core`). If a project has the legacy regular file `.ironclad`, `ironclad init` leaves it untouched and explains how to move its level line to `.ironclad/config` before retrying.
 
 ## Checking the installed version
 
@@ -139,8 +139,8 @@ Reports the version from `~/.ironclad/VERSION`, written by the installer. If tha
 
 ## Intensity levels
 
-Ironclad runs at one of three levels, set per project by an `.ironclad`
-file at the project root (or per session with `/ironclad core|full|max`
+Ironclad runs at one of three levels, set per project in
+`.ironclad/config` at the project root (or per session with `/ironclad core|full|max`
 on Claude Code), defaulting to `core`. The level decides both how much
 guidance loads and how the agent works:
 
@@ -166,9 +166,12 @@ that every risk is identified. See `content/intensity.md`.
 
 Version bumps are automatic, based on Conventional Commits (see `content/commits.md`): a `fix` commit bumps the patch number, a `feat` commit bumps minor, and a breaking-change marker bumps major. This happens locally, in a `pre-push` git hook, not in CI.
 
-The hook reads the remote ref from Git's pre-push input and creates a release
+The hook uses the local and remote SHAs from Git's pre-push input and creates a release
 commit only when the destination is `refs/heads/main`; pushes to feature
-branches do not change `VERSION` or the plugin manifest.
+branches do not change `VERSION` or the plugin manifest. Before generating a
+release it refuses staged or tracked working-tree changes, so user work cannot
+enter the release commit. The commit contains only `VERSION` and generated
+`plugins/` files.
 
 One-time setup per machine or fresh clone, from the repository root
 (the three scripts are already executable in git, no `chmod` needed):

@@ -11,11 +11,17 @@ consult `task-routing.md` and the selected guidance under
 That path must exist and be readable in the CLI environment; it may not be
 available in remote environments.
 
+For project-specific intensity, the instructions read `.ironclad/config`
+(`core`, `full`, or `max`; default `core`). A legacy `.ironclad` regular
+file must be migrated manually: preserve it and move its level line to
+`.ironclad/config`. `ironclad init` explains this migration without
+altering the legacy file.
+
 The global instructions tell Copilot to search for the matching route,
 load only its primary guidance and directly applicable risk overlays, and
 open longer detail files only when the task requires them. The financial
-context-size regression test measures the same 12-file selection as its
-52,713-byte baseline; its current target is at most 42,000 UTF-8 bytes.
+context-size regression test measures a fixed 12-file selection and caps
+it at 39,212 UTF-8 bytes.
 This is a byte count, not a token count. Financial tests are synthetic and
 do not establish service effectiveness.
 
