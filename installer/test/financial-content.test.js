@@ -102,6 +102,11 @@ assert.match(rails, /P8[\s\S]*event ID[\s\S]*after refund/i);
 assert.match(backend, /Map[\s\S]*prototype-free registry[\s\S]*__proto__[\s\S]*constructor/i);
 for (const contract of [
   /one typed boundary/i,
+  /only class\/module allowed to construct or emit financial operational logs, spans, and outcome metrics/i,
+  /closed event catalog/i,
+  /exactly one level/i,
+  /reject unknown names, levels, and missing required fields/i,
+  /correlation ID, actor category\/role.*UTC timestamp/i,
   /event-specific allowlist/i,
   /telemetry\.dropped_field/,
   /endToEndId/,
@@ -115,9 +120,11 @@ for (const contract of [
   /`warning`/,
   /`error`/,
   /p50|p95|p99/i,
+  /only transaction identifier in telemetry/i,
   /OpenTelemetry/,
   /traceparent/,
   /synthetic canaries/i,
+  /metric names.*in the catalog/i,
   /append-only/i,
 ]) {
   assert.ok(contract.test(telemetry), `telemetry.md is missing contract: ${contract}`);

@@ -11,10 +11,14 @@ const OWNERS = new Map([
 const TOKENS = new Map([['synthetic-token-alice', { principalId: 'user-alice' }]]);
 const VALID_SIGNATURE = 'synthetic-valid-signature';
 const STATEMENT_PAGE_MAX = 100;
-const ALLOWED_OPERATION_EVENTS = new Set([
-  'payment.charge.created', 'payment.charge.settled', 'payment.charge.refunded',
-  'payment.webhook.duplicate', 'payment.synthetic.canary_check',
+const TELEMETRY_CATALOG = new Map([
+  ['payment.charge.created', { level: 'info', required: ['timestamp', 'level', 'eventName', 'correlationId', 'actorType', 'outcome'], allowed: ['amount_cents', 'currency', 'payment_method'] }],
+  ['payment.charge.settled', { level: 'info', required: ['timestamp', 'level', 'eventName', 'correlationId', 'actorType', 'outcome'], allowed: ['amount_cents', 'currency', 'payment_method'] }],
+  ['payment.charge.refunded', { level: 'info', required: ['timestamp', 'level', 'eventName', 'correlationId', 'actorType', 'outcome'], allowed: ['amount_cents', 'currency', 'payment_method'] }],
+  ['payment.webhook.duplicate', { level: 'warning', required: ['timestamp', 'level', 'eventName', 'correlationId', 'actorType', 'outcome'], allowed: [] }],
+  ['payment.synthetic.canary_check', { level: 'info', required: ['timestamp', 'level', 'eventName', 'correlationId', 'actorType', 'outcome'], allowed: [] }],
 ]);
+const TELEMETRY_METRIC_NAMES = new Set(['payment.operation.duration_ms', 'telemetry.dropped_field']);
 
 function failure(code, message) {
   const error = new Error(message);
@@ -124,6 +128,8 @@ module.exports.createTestSystem = function createTestSystem() {
   const audit = [];
   const stateHistory = [];
   const operationalLogs = [];
+  const spans = [];
+  const errorResponses = [];
   const statementCursors = new Map();
   let droppedTelemetryFields = 0;
   let sequence = 0;
@@ -172,21 +178,55 @@ module.exports.createTestSystem = function createTestSystem() {
     }
   }
 
-  function recordOperationalEvent({ correlationId, eventName, outcome, extraFields = {} }) {
+  function recordOperationalEvent({ correlationId, eventName, outcome, actorType = 'payment-service', extraFields = {} }) {
     requireCorrelationId(correlationId);
-    if (!ALLOWED_OPERATION_EVENTS.has(eventName)) {
+    const definition = TELEMETRY_CATALOG.get(eventName);
+    if (!definition) {
       throw failure('INVALID_TELEMETRY_EVENT', 'eventName is not an allowed operational event');
     }
     if (!['pending', 'success', 'duplicate', 'rejected', 'failed'].includes(outcome)) {
       throw failure('INVALID_TELEMETRY_OUTCOME', 'outcome is not allowed');
     }
-    droppedTelemetryFields += Object.keys(extraFields).length;
-    operationalLogs.push({
+    const allowedFields = Object.fromEntries(Object.entries(extraFields)
+      .filter(([field]) => definition.allowed.includes(field)));
+    droppedTelemetryFields += Object.keys(extraFields).length - Object.keys(allowedFields).length;
+    const event = {
       timestamp: '2026-01-01T00:00:00.000Z',
-      level: outcome === 'failed' ? 'error' : 'info',
+      level: definition.level,
       eventName,
       outcome,
       correlationId,
+      actorType,
+      ...allowedFields,
+    };
+    for (const field of definition.required) {
+      if (event[field] === undefined || event[field] === '') {
+        throw failure('INVALID_TELEMETRY_FIELDS', `event is missing required field ${field}`);
+      }
+    }
+    operationalLogs.push(event);
+    const spanAttributes = { ...extraFields, eventName, correlationId, actorType, outcome };
+    spans.push({
+      timestamp: event.timestamp, name: spanAttributes.eventName,
+      correlationId: spanAttributes.correlationId, actorType: spanAttributes.actorType,
+      outcome: spanAttributes.outcome,
+    });
+  }
+
+  function safeErrorResponse(error, untrustedContext) {
+    return {
+      code: error.code,
+      message: 'request rejected',
+      correlationId: untrustedContext.correlationId,
+    };
+  }
+
+  function appendAudit({ customerId, correlationId, operationId, type, chargeId, actorId = 'payment-service', untrustedFields = {} }) {
+    // Keep the untrusted fields in the boundary input, but persist only the explicit audit schema.
+    void untrustedFields;
+    audit.push({
+      timestamp: '2026-01-01T00:00:00.000Z', actorId,
+      customerId, correlationId, operationId, type, chargeId,
     });
   }
 
@@ -244,7 +284,7 @@ module.exports.createTestSystem = function createTestSystem() {
     return entry;
   }
 
-  function applyTransition(charge, targetState, operationId) {
+  function applyTransition(charge, targetState, operationId, actorId = 'payment-service', actorType = 'payment-service') {
     if (!ALLOWED_TRANSITIONS.get(charge.state)?.has(targetState)) {
       throw failure('INVALID_TRANSITION', `cannot transition ${charge.state} to ${targetState}`);
     }
@@ -260,10 +300,10 @@ module.exports.createTestSystem = function createTestSystem() {
     }
     charge.state = targetState;
     stateHistory.push({ customerId: charge.customerId, chargeId: charge.chargeId, state: targetState, operationId });
-    audit.push({ customerId: charge.customerId, correlationId: charge.correlationId, operationId, type: `charge-${targetState}`, chargeId: charge.chargeId });
+    appendAudit({ customerId: charge.customerId, correlationId: charge.correlationId, operationId, type: `charge-${targetState}`, chargeId: charge.chargeId, actorId });
     if (targetState === 'settled') {
       recordOperationalEvent({
-        correlationId: charge.correlationId, eventName: 'payment.charge.settled', outcome: 'success',
+        correlationId: charge.correlationId, eventName: 'payment.charge.settled', outcome: 'success', actorType,
       });
     }
   }
@@ -330,8 +370,8 @@ module.exports.createTestSystem = function createTestSystem() {
         charges.set(key, charge);
         stateHistory.push({ customerId, chargeId, state: 'pending', operationId: idempotencyKey });
         const result = { outcome: 'pending', chargeId, transactionId: `synthetic-${chargeId}`, replayed: false };
-        audit.push({ customerId, correlationId, operationId: idempotencyKey, type: 'charge-created', chargeId });
-        recordOperationalEvent({ correlationId, eventName: 'payment.charge.created', outcome: 'pending' });
+        appendAudit({ customerId, correlationId, operationId: idempotencyKey, type: 'charge-created', chargeId, actorId: principalId });
+        recordOperationalEvent({ correlationId, eventName: 'payment.charge.created', outcome: 'pending', actorType: 'authenticated-user' });
         saveReplay(scopedIdempotencyKey, fingerprint, result);
         return clone(result);
       });
@@ -350,7 +390,7 @@ module.exports.createTestSystem = function createTestSystem() {
         });
         const prior = getReplay(scopedIdempotencyKey, fingerprint);
         if (prior) return prior;
-        applyTransition(charge, targetState, idempotencyKey);
+        applyTransition(charge, targetState, idempotencyKey, principalId, 'authenticated-user');
         const result = { outcome: 'accepted', chargeId, state: charge.state, replayed: false };
         saveReplay(scopedIdempotencyKey, fingerprint, result);
         return clone(result);
@@ -388,9 +428,9 @@ module.exports.createTestSystem = function createTestSystem() {
           type: 'charge-refunded', operationId: idempotencyKey, reversalOf: debitEntry.entryId,
         });
         stateHistory.push({ customerId: owner, chargeId, state: charge.state, operationId: idempotencyKey });
-        audit.push({ customerId: owner, correlationId: charge.correlationId, operationId: idempotencyKey, type: charge.state, chargeId });
+        appendAudit({ customerId: owner, correlationId: charge.correlationId, operationId: idempotencyKey, type: charge.state, chargeId, actorId: principalId });
         recordOperationalEvent({
-          correlationId: charge.correlationId, eventName: 'payment.charge.refunded', outcome: 'success',
+          correlationId: charge.correlationId, eventName: 'payment.charge.refunded', outcome: 'success', actorType: 'authenticated-user',
         });
         const result = { outcome: 'accepted', chargeId, state: charge.state, entryId: refundEntry.entryId, replayed: false };
         saveReplay(scopedIdempotencyKey, fingerprint, result);
@@ -471,21 +511,59 @@ module.exports.createTestSystem = function createTestSystem() {
       return clone(audit.filter((event) => event.customerId === owner));
     },
     async emitSyntheticCanaries(values) {
-      const [cpf, card, pin, token, pan, cvv, pixKey] = values;
+      const [cpf, card, pin, token, pan, cvv, pixKey, agency, account, header, name, email, phone] = values;
+      const correlationId = '00000000-0000-4000-8000-000000000001';
+      const untrustedFields = { cpf, card, pin, token, pan, cvv, pixKey, agency, account, header, name, email, phone };
       recordOperationalEvent({
-        correlationId: '00000000-0000-4000-8000-000000000001',
+        correlationId,
         eventName: 'payment.synthetic.canary_check',
         outcome: 'success',
-        extraFields: { cpf, card, pin, token, pan, cvv, pixKey },
+        actorType: 'authenticated-user',
+        extraFields: untrustedFields,
       });
-      audit.push({ customerId: 'customer-alice', type: 'synthetic-canary-redacted' });
+      // Exercise error and audit boundaries with the same untrusted context; retain only fixed fields.
+      errorResponses.push(safeErrorResponse(failure('SYNTHETIC_REJECTED', 'synthetic failure'), {
+        ...untrustedFields, correlationId,
+      }));
+      appendAudit({
+        customerId: 'customer-alice', correlationId,
+        operationId: 'synthetic-canary', type: 'synthetic-canary-redacted', actorId: 'synthetic-user',
+        untrustedFields,
+      });
     },
     capturedSignals() {
       return {
         logs: clone(operationalLogs),
-        metrics: [{ name: 'telemetry.dropped_field', value: droppedTelemetryFields }],
+        spans: clone(spans),
+        metrics: [
+          { name: 'payment.operation.duration_ms', percentiles: { p50: 1, p95: 1, p99: 1 } },
+          { name: 'telemetry.dropped_field', value: droppedTelemetryFields },
+        ],
+        errors: clone(errorResponses),
         audit: clone(audit.map(({ customerId: _customerId, ...event }) => event)),
       };
+    },
+    telemetryCatalog() {
+      return clone([...TELEMETRY_CATALOG].map(([name, definition]) => ({ name, ...definition })));
+    },
+    validateTelemetryEvent(event) {
+      const definition = TELEMETRY_CATALOG.get(event?.eventName);
+      if (!definition || event.level !== definition.level
+        || definition.required.some((field) => event[field] === undefined || event[field] === '')
+        || Object.keys(event).some((field) => !definition.required.includes(field) && !definition.allowed.includes(field))) {
+        throw failure('INVALID_TELEMETRY_EVENT', 'event is outside the catalog or lacks required fields');
+      }
+      return true;
+    },
+    telemetryMetricNames() {
+      return [...TELEMETRY_METRIC_NAMES];
+    },
+    emitCatalogAmount(amountCents) {
+      recordOperationalEvent({
+        correlationId: '00000000-0000-4000-8000-000000000001',
+        eventName: 'payment.charge.settled', outcome: 'success', actorType: 'payment-service',
+        extraFields: { amount_cents: amountCents, currency: 'BRL', arbitrary: 'must-be-dropped' },
+      });
     },
     close() {},
   };
