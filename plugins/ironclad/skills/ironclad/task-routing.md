@@ -1,6 +1,6 @@
 # Task routing
 
-Level: explicit `core`, `full`, or `max`; else the first non-comment line of root `.ironclad`; else `core`. See `intensity.md`.
+Level: explicit `core`, `full`, or `max`; else root `.ironclad/config`; legacy `.ironclad` files need manual migration; default `core`. See `intensity.md`.
 
 Inspect manifests, source, tests, and CI to infer the stack and native commands. Probe installed versions only when metadata is absent, conflicts, or a command fails. Route by changed behavior, not incidental keywords or implementation language. Preserve project conventions. Apply routes across languages using repository-declared toolchains and commands. For native code, FFI, `unsafe` blocks, ABI boundaries, or platform SDK interop, apply security, architecture, and testing routes when the changed behavior warrants them; language alone does not imply those risks. `backend.md` applies to service/API behavior or boundaries, not standalone helpers or libraries.
 

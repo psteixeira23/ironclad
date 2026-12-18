@@ -77,7 +77,7 @@ function malformedGlobalMarkerRefuses() {
   const content = '<!-- IRONCLAD START -->\nuser text, no end.\n';
   fs.writeFileSync(claudeMd, content, 'utf8');
 
-  const result = runInstaller(home, '1\nY\n');
+  const result = runInstaller(home, '1\ny\ny\n');
 
   assert.notStrictEqual(result.status, 0, 'expected non-zero exit on unbalanced marker');
   assert.strictEqual(
@@ -91,11 +91,11 @@ function malformedGlobalMarkerRefuses() {
 
 function pathPromptYesActuallyAppendsOnce() {
   if (process.platform === 'win32') {
-    console.log('global-block: PATH prompt is skipped on win32 (setx path instead), nothing to check');
+    console.log('global-block: PATH prompt is skipped on win32; use Environment Variables, nothing to check');
     return;
   }
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-gb-'));
-  const first = runInstaller(home, '4\nY\nY\n');
+  const first = runInstaller(home, '4\ny\nY\nY\n');
   assert.strictEqual(first.status, 0, 'first install with Y to PATH expected exit 0');
   const binDir = path.dirname(installedCliPaths(home)[0]);
   const exportLine = `export PATH="${binDir}:$PATH"`;
@@ -104,7 +104,7 @@ function pathPromptYesActuallyAppendsOnce() {
   const afterFirst = readText(rcPath);
   assert.ok(afterFirst.includes(exportLine), 'the export line itself must be present after Y');
 
-  const second = runInstaller(home, '4\nY\nY\n');
+  const second = runInstaller(home, '4\ny\nY\nY\n');
   assert.strictEqual(second.status, 0, 'second install with Y to PATH expected exit 0');
   const afterSecond = readText(rcPath);
   const occurrences = afterSecond.split(exportLine).length - 1;
@@ -118,7 +118,7 @@ const FLOOR_SOURCE = path.join(REPO_ROOT, 'content', 'floor.md');
 
 function installedGlobalBlockMatchesFloorSource() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-gb-'));
-  runInstaller(home, '4\nY\nN\n');
+  runInstaller(home, '4\ny\nY\nN\n');
 
   const claudeMd = readText(path.join(home, '.claude', 'CLAUDE.md'));
   const floorSource = readText(FLOOR_SOURCE).trim();
@@ -146,7 +146,7 @@ const FLOOR_FINGERPRINTS = [
 
 function installedAdapterCopiesCarryFloorFingerprints() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-gb-'));
-  runInstaller(home, '4\nY\nN\n');
+  runInstaller(home, '4\ny\nY\nN\n');
 
   const codexAgents = readText(path.join(home, '.codex', 'AGENTS.md'));
   for (const fingerprint of FLOOR_FINGERPRINTS) {
@@ -169,40 +169,30 @@ function installedAdapterCopiesCarryFloorFingerprints() {
 
 function invalidInputDoesNotCrash() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-gb-'));
-  const result = runInstaller(home, '4\nmaybe\nwhatever\n');
-  assert.strictEqual(result.status, 0, 'garbage answers to the new prompts must not crash the installer');
-  // "maybe" does not start with n, so the floor prompt's [Y/n] default applies.
+  const result = runInstaller(home, '4\ny\nmaybe\nwhatever\n');
+  assert.strictEqual(result.status, 0, 'garbage optional answers must not crash the installer');
   assert.ok(
-    fs.existsSync(path.join(home, '.claude', 'CLAUDE.md')),
-    'an answer that is not a "no" must still install the global floor, per [Y/n]'
+    !fs.existsSync(path.join(home, '.claude', 'CLAUDE.md')),
+    'a typo at the optional global floor prompt must not be treated as consent'
   );
-  // "whatever" does not start with y, so the PATH prompt's [y/N] default applies.
+  // A typo at the PATH prompt also remains a no.
   const rc = path.join(home, '.zshrc');
   assert.ok(
     !fs.existsSync(rc) || !readText(rc).includes(path.dirname(installedCliPaths(home)[0])),
     'an answer that is not a "yes" must not add PATH, per [y/N]'
   );
   fs.rmSync(home, { recursive: true, force: true });
-  console.log('global-block: garbage input to the new prompts falls back to their stated defaults');
+  console.log('global-block: garbage optional answers do not opt in');
 }
 
-function closedStdinAfterHarnessAnswerAppliesDefaults() {
+function closedStdinAfterHarnessAnswerRequiresConsent() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-gb-'));
-  // Only the harness answer is given; stdin closes immediately after,
-  // before either new prompt's question is even asked.
   const result = runInstaller(home, '4\n');
-  assert.strictEqual(result.status, 0, 'closed stdin after the harness answer must not crash');
-  assert.ok(
-    fs.existsSync(path.join(home, '.claude', 'CLAUDE.md')),
-    'closed stdin on the floor prompt must still install it, [Y/n] defaults to yes'
-  );
-  const rc = path.join(home, '.zshrc');
-  assert.ok(
-    !fs.existsSync(rc) || !readText(rc).includes(path.dirname(installedCliPaths(home)[0])),
-    'closed stdin on the PATH prompt must not add PATH, [y/N] defaults to no'
-  );
+  assert.notStrictEqual(result.status, 0, 'EOF at the explicit install consent prompt must abort');
+  assert.ok(!fs.existsSync(path.join(home, '.ironclad')), 'EOF consent must leave no managed files');
+  assert.ok(!fs.existsSync(path.join(home, '.claude')), 'EOF consent must not create harness files');
   fs.rmSync(home, { recursive: true, force: true });
-  console.log('global-block: stdin closed right after the harness answer applies both defaults');
+  console.log('global-block: EOF after selection aborts without consent or mutation');
 }
 
 function noAbsoluteHomePathInTrackedTemplates() {
@@ -233,5 +223,5 @@ pathPromptYesActuallyAppendsOnce();
 installedGlobalBlockMatchesFloorSource();
 installedAdapterCopiesCarryFloorFingerprints();
 invalidInputDoesNotCrash();
-closedStdinAfterHarnessAnswerAppliesDefaults();
+closedStdinAfterHarnessAnswerRequiresConsent();
 noAbsoluteHomePathInTrackedTemplates();

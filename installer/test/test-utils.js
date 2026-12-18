@@ -27,7 +27,7 @@ function installerTestEnv(home, options = {}) {
   };
 
   if (process.platform === 'win32') {
-    env.LOCALAPPDATA = path.join(home, 'AppData', 'Local');
+    env.LOCALAPPDATA = overrides.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
     env.APPDATA = path.join(home, 'AppData', 'Roaming');
     delete env.SHELL;
   } else if (shell) {

@@ -17,7 +17,7 @@ const home = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-routing-'
 fs.mkdirSync(home, { recursive: true });
 const env = installerTestEnv(home, { shell: 'zsh' });
 const install = spawnSync('node', [path.join(ROOT, 'installer', 'install.js')], {
-  input: '2,3\nN\n', env, encoding: 'utf8',
+  input: '2,3\ny\nN\n', env, encoding: 'utf8',
 });
 assert.strictEqual(install.status, 0, install.stderr || 'installer failed');
 

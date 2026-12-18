@@ -1,6 +1,4 @@
-Ironclad contribution to GitHub Copilot CLI personal instructions. The
-global file has no stable project-relative import, so it embeds the floor
-and points to canonical guidance by absolute path.
+Copilot CLI instructions; embeds the floor and links canonical guidance.
 
 <!-- IRONCLAD START -->
 
@@ -11,7 +9,8 @@ and points to canonical guidance by absolute path.
 For non-routine work, check context, then search `{{CONTENT_DIR}}/task-routing.md` for the matching behavior; do not load the full table.
 Read its primary and only directly applicable risk overlays. Skip unmatched support and do not reopen files already present in context.
 
-Read `.ironclad` for the project level; absent a valid value, use `core`.
+Use root `.ironclad/config` for intensity; default to `core`. Migrate legacy
+`.ironclad` files manually, preserving their contents; never read them as config.
 `full` adds support for matched routes; `max` also applies the existing
 review checklist. No level drops applicable safeguards.
 

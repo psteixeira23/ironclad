@@ -17,6 +17,45 @@ function run(home, args) {
 }
 
 try {
+  const noConsentHome = path.join(tmpDir, 'no-consent');
+  fs.mkdirSync(noConsentHome);
+  const emptyConsent = spawnSync(process.execPath, [INSTALLER], { input: '4\n\n', cwd: ROOT, env: installerTestEnv(noConsentHome), encoding: 'utf8' });
+  assert.notStrictEqual(emptyConsent.status, 0);
+  assert.ok(!fs.existsSync(path.join(noConsentHome, '.ironclad')), 'empty consent must leave no files');
+  const typoConsent = spawnSync(process.execPath, [INSTALLER, '--harness', 'all'], { input: 'yes\n', cwd: ROOT, env: installerTestEnv(noConsentHome), encoding: 'utf8' });
+  assert.notStrictEqual(typoConsent.status, 0);
+  assert.ok(!fs.existsSync(path.join(noConsentHome, '.ironclad')), 'a non-exact response must not consent');
+  const nonInteractive = spawnSync(process.execPath, [INSTALLER, '--harness', 'all'], { cwd: ROOT, env: installerTestEnv(noConsentHome), encoding: 'utf8' });
+  assert.notStrictEqual(nonInteractive.status, 0, 'non-interactive installation requires --yes');
+  assert.ok(!fs.existsSync(path.join(noConsentHome, '.ironclad')));
+
+  const rollbackHome = path.join(tmpDir, 'rollback');
+  fs.mkdirSync(path.join(rollbackHome, '.claude'), { recursive: true });
+  const malformedGlobal = '<!-- IRONCLAD START -->\nuser marker without end\n';
+  fs.writeFileSync(path.join(rollbackHome, '.claude', 'CLAUDE.md'), malformedGlobal);
+  const failedInstall = run(rollbackHome, ['--harness', 'claude', '--yes']);
+  assert.notStrictEqual(failedInstall.status, 0, 'late mutation failure should fail install');
+  assert.strictEqual(readText(path.join(rollbackHome, '.claude', 'CLAUDE.md')), malformedGlobal);
+  assert.ok(!fs.existsSync(path.join(rollbackHome, '.ironclad')), 'transaction must roll back earlier content writes');
+  assert.ok(!fs.existsSync(path.join(rollbackHome, '.local', 'bin', 'ironclad')));
+  assert.ok(!fs.existsSync(path.join(rollbackHome, '.ironclad-install-journal.json')));
+
+  if (process.platform === 'win32') {
+    const windowsHome = path.join(tmpDir, 'windows-home');
+    const localAppData = path.join(tmpDir, 'valid-local-appdata');
+    fs.mkdirSync(windowsHome, { recursive: true });
+    const winEnv = installerTestEnv(windowsHome, { LOCALAPPDATA: localAppData, PATH: '' });
+    const windowsInstall = spawnSync(process.execPath, [INSTALLER, '--harness', 'all', '--yes'], {
+      cwd: ROOT, env: winEnv, encoding: 'utf8',
+    });
+    assert.strictEqual(windowsInstall.status, 0, windowsInstall.stderr);
+    const externalBin = path.join(localAppData, 'Ironclad', 'bin');
+    assert.ok(fs.existsSync(path.join(externalBin, 'ironclad.js')), 'valid LOCALAPPDATA outside USERPROFILE is accepted');
+    assert.ok(fs.existsSync(path.join(externalBin, 'ironclad.cmd')));
+    assert.match(windowsInstall.stdout, /not on your PATH/i, 'onPath must reflect the actual PATH');
+    assert.doesNotMatch(windowsInstall.stdout, /setx/i, 'PATH guidance must not use setx');
+  }
+
   const dryHome = path.join(tmpDir, 'dry');
   fs.mkdirSync(dryHome);
   const dryRun = run(dryHome, ['--harness', 'claude,codex', '--dry-run']);
@@ -36,6 +75,9 @@ try {
   fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
   fs.mkdirSync(path.join(home, '.codex'), { recursive: true });
   fs.mkdirSync(path.join(home, '.copilot'), { recursive: true });
+  fs.mkdirSync(path.join(home, '.ironclad', 'content'), { recursive: true });
+  const identicalRule = path.join(ROOT, 'content', 'security.md');
+  fs.copyFileSync(identicalRule, path.join(home, '.ironclad', 'content', 'security.md'));
   fs.writeFileSync(path.join(home, '.claude', 'CLAUDE.md'), originalClaudeGlobal);
   fs.writeFileSync(path.join(home, '.codex', 'AGENTS.md'), originalCodexGlobal);
   fs.writeFileSync(path.join(home, '.copilot', 'copilot-instructions.md'), originalCopilot);
@@ -45,6 +87,9 @@ try {
   assert.match(installed.stdout, /installed successfully/);
   assert.ok(fs.existsSync(path.join(home, '.ironclad', 'install-state.json')));
   assert.ok(fs.existsSync(path.join(home, '.agents', 'skills', 'ironclad', 'SKILL.md')));
+  const stateAfterInstall = JSON.parse(readText(path.join(home, '.ironclad', 'install-state.json')));
+  assert.ok(!stateAfterInstall.files[path.join(home, '.ironclad', 'content', 'security.md')],
+    'an identical pre-existing file must not be claimed as installer-owned');
   const cliPaths = installedCliPaths(home);
   assert.ok(cliPaths.every((cliPath) => fs.existsSync(cliPath)), 'installer CLI targets must exist');
 
@@ -92,7 +137,11 @@ try {
   assert.strictEqual(readText(path.join(home, '.codex', 'AGENTS.md')), originalCodexGlobal);
   assert.strictEqual(readText(path.join(home, '.copilot', 'copilot-instructions.md')), editedCopilot);
   assert.strictEqual(readText(customCodexFile), 'User-owned skill note.\n');
-  assert.ok(!fs.existsSync(path.join(home, '.ironclad', 'install-state.json')));
+  const retainedStatePath = path.join(home, '.ironclad', 'install-state.json');
+  assert.ok(fs.existsSync(retainedStatePath), 'preserved edits must keep install state and backups');
+  const retainedState = JSON.parse(readText(retainedStatePath));
+  assert.ok(retainedState.files[path.join(home, '.copilot', 'copilot-instructions.md')].original_base64 !== null);
+  assert.ok(retainedState.files[path.join(home, '.copilot', 'copilot-instructions.md')].installed_sha256);
   assert.ok(cliPaths.every((cliPath) => !fs.existsSync(cliPath)), 'uninstall must remove platform CLI targets');
   console.log('install-options: dry-run, non-interactive setup, restore, and local edit preservation passed');
 } finally {

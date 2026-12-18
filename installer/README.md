@@ -12,7 +12,10 @@ node install.js
 ```
 
 You will be prompted to choose which harness(es) to install for: Claude
-Code, GitHub Copilot CLI, OpenAI Codex, or all three.
+Code, GitHub Copilot CLI, OpenAI Codex, or all three. Before any files are
+changed, the installer asks for a separate confirmation. Only an exact `y`
+(case-insensitive) consents; EOF, a blank answer, or a typo cancels without
+mutation. Non-interactive installation requires both `--harness` and `--yes`.
 
 For automation, choose explicitly and suppress prompts:
 
@@ -24,8 +27,9 @@ node install.js --uninstall --yes
 ```
 
 `--harness` accepts `claude`, `copilot`, `codex`, comma-separated names, or `all`.
-`--yes` requires an explicit harness choice and accepts the installer's default
-Claude floor. It never edits shell startup files to change `PATH`. `--dry-run`
+`--yes` requires an explicit harness choice and is explicit consent for the
+non-interactive install. It accepts the global Claude floor and never edits
+shell startup files to change `PATH`. `--dry-run`
 prints the managed paths without writing files. `--uninstall` asks before restoring
 files unless `--yes` is supplied; it restores only files that still match the
 installer's recorded version and preserves locally changed files.
@@ -56,23 +60,34 @@ installer's recorded version and preserves locally changed files.
    preserves modified and untracked files in an Ironclad-owned skill.
    The installer warns at 30 KiB; Codex documents a size cap for loaded
    instruction files but does not specify its exact value on that page.
-6. If Claude Code was selected, prompts `Write Ironclad's floor into your
+6. If Claude Code was selected, asks whether to write Ironclad's floor into your
    global ~/.claude/CLAUDE.md, so it applies to every session
    deterministically, not only when Claude Code decides to invoke the
-   skill on its own? [Y/n]`, defaulting to yes on an empty answer. Yes
+   skill on its own? Only an explicit `y` opts in; blank, EOF, and other
+   answers skip it. Yes
    writes (or updates) a demarcated block containing `floor.md`'s text
    into `~/.claude/CLAUDE.md`, loaded by Claude Code on every session;
    no skips that file entirely.
-7. Prompts `Add <bin dir> to your PATH by appending to your shell's rc
-   file? [y/N]`, defaulting to no on an empty answer. Yes appends an
+7. On macOS/Linux, asks `Add <bin dir> to your PATH by appending to your
+   shell's rc file? [y/N]`. Only an explicit `y` opts in. Yes appends an
    `export PATH=...` line to the detected shell rc file (for example
    `~/.zshrc`); no leaves shell configuration untouched and prints the
-   line to add by hand.
+   line to add by hand. On Windows, the installer accepts a valid
+   `%LOCALAPPDATA%` location and reports whether its bin directory is on
+   the current `PATH`; add it through Environment Variables and open a new
+   terminal. It does not use `setx`.
 8. Running `ironclad init` in a project creates or updates `CLAUDE.md`,
    `AGENTS.md`, and `.github/muse-instructions.md`, with the source version
    and content SHA-256. It also copies the canonical Markdown rules into
    `.ironclad/ironclad-content/`, so the project instructions work without
    the user's home-directory installation.
+
+Before the first install or uninstall mutation, the installer writes a
+0600 recovery journal at `~/.ironclad-install-journal.json` with file
+contents and modes, flushes it, then applies the planned changes. A failed
+operation rolls back from that journal; if the process stops unexpectedly,
+the next explicitly confirmed install recovers the interrupted transaction
+before proceeding. The journal is removed after success.
 
 The whole run is idempotent: running it again updates an existing install
 in place instead of duplicating content. A local manifest at
@@ -81,7 +96,10 @@ the current installer can safely restore files it captured. It may contain copie
 of pre-existing instruction files and is written with mode `0600`. Backups are
 captured on the first run of this restore-aware installer; files overwritten by an
 older installer run cannot be reconstructed. Review the dry run before uninstalling.
-If a file changes after installation, uninstall preserves it and reports the path.
+Only files the installer actually changed are recorded as owned. If a file
+changes after installation, uninstall preserves it and retains the install
+state, including the original backup and installed hash, for every preserved
+file; unchanged installed files are restored or removed as recorded.
 Rules removed from the canonical source are removed on refresh only when their
 installed copy is unchanged.
 
@@ -110,9 +128,10 @@ successfully." line.
   (or `sha256sum` on systems without `shasum`) and compare it with the checksum
   published for that release before installing from the mirror.
 - If you only want to refresh the canonical content copy without
-  touching any harness's install, run the installer and answer with no
-  valid harness number. The canonical content and `ironclad` CLI command
-  are refreshed, but no Claude Code, Copilot CLI, or Codex adapter is installed.
+  touching any harness's install, enter no valid harness number, then
+  explicitly confirm the install. The canonical content and `ironclad`
+  CLI command are refreshed, but no Claude Code, Copilot CLI, or Codex
+  adapter is installed.
   On macOS/Linux, the installer may then ask whether to add `~/.local/bin`
   to PATH; answer `N` (the default) to leave shell configuration untouched.
 

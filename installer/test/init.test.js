@@ -19,7 +19,7 @@ const INSTALL_JS = path.join(REPO_ROOT, 'installer', 'install.js');
 
 function runInstaller(home) {
   const env = installerTestEnv(home);
-  spawnSync('node', [INSTALL_JS], { input: '1\n', env, stdio: ['pipe', 'pipe', 'pipe'] });
+  spawnSync('node', [INSTALL_JS], { input: '1\ny\nn\nN\n', env, stdio: ['pipe', 'pipe', 'pipe'] });
 }
 
 function runInit(home, args) {
