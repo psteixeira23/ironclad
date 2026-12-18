@@ -17,9 +17,9 @@ rules:
           - pattern: +$VALUE
       - metavariable-regex:
           metavariable: $VALUE
-          regex: (?i).*(amount|balance|money|price|fee|cents|total).*
+          regex: (?i).*(amount|balance|money|price|fee|rate|cents|total|valor|saldo|pre[cç]o|taxa).*
 
-  - id: ironclad-telemetry-sensitive-object-field
+  - id: ironclad-telemetry-sensitive-log-field
     languages: [javascript, typescript]
     severity: ERROR
     message: A sensitive field appears in a structured log call. Use an allowlisted telemetry event and synthetic canary tests.
@@ -33,9 +33,70 @@ rules:
       - pattern-either:
           - pattern: 'console.$METHOD({..., $FIELD: $VALUE, ...})'
           - pattern: '$LOGGER.$METHOD({..., $FIELD: $VALUE, ...})'
+          - pattern: 'console.$METHOD(..., {..., $FIELD: $VALUE, ...}, ...)'
+          - pattern: '$LOGGER.$METHOD(..., {..., $FIELD: $VALUE, ...}, ...)'
+          - pattern: 'console.$METHOD({..., $OUTER: {..., $FIELD: $VALUE, ...}, ...})'
+          - pattern: '$LOGGER.$METHOD({..., $OUTER: {..., $FIELD: $VALUE, ...}, ...})'
+          - pattern: 'console.$METHOD(..., {..., $OUTER: {..., $FIELD: $VALUE, ...}, ...}, ...)'
+          - pattern: '$LOGGER.$METHOD(..., {..., $OUTER: {..., $FIELD: $VALUE, ...}, ...}, ...)'
       - metavariable-regex:
           metavariable: $METHOD
           regex: ^(log|info|warn|error|debug|trace)$
       - metavariable-regex:
           metavariable: $FIELD
-          regex: (?i)^(pan|card(number)?|cvv|cvc|cid|pin|cpf|cnpj|pix(key)?|authorization|access[_-]?token|jwt)$
+          regex: (?i)^(?:pan|card(?:number|_number|no)?|cvv|cvc|cid|pin|cpf|cnpj|(?:chave)?pix(?:key|_key)?|authorization|access[_-]?token|jwt|password|secret|api[_-]?key|email|e-mail|phone|telephone|mobile|(?:bank_?)?account(?:_?(?:number|no|id))?|(?:bank_?)?agency|agencia)$
+
+  - id: ironclad-telemetry-sensitive-log-spread
+    mode: taint
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: A sensitive object is spread into a structured log call. Keep it outside telemetry or construct an allowlisted event.
+    metadata:
+      category: security
+      confidence: medium
+      technology: [javascript, typescript]
+      references:
+        - ../../content/telemetry.md
+    pattern-sources:
+      - patterns:
+          - pattern: '{..., $FIELD: $VALUE, ...}'
+          - metavariable-regex:
+              metavariable: $FIELD
+              regex: (?i)^(?:pan|card(?:number|_number|no)?|cvv|cvc|cid|pin|cpf|cnpj|(?:chave)?pix(?:key|_key)?|authorization|access[_-]?token|jwt|password|secret|api[_-]?key|email|e-mail|phone|telephone|mobile|(?:bank_?)?account(?:_?(?:number|no|id))?|(?:bank_?)?agency|agencia)$
+    pattern-sinks:
+      - pattern-either:
+          - pattern: 'console.$METHOD({...$OBJECT})'
+          - pattern: '$LOGGER.$METHOD({...$OBJECT})'
+          - pattern: 'console.$METHOD(..., {...$OBJECT}, ...)'
+          - pattern: '$LOGGER.$METHOD(..., {...$OBJECT}, ...)'
+        metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(log|info|warn|error|debug|trace)$
+
+  - id: ironclad-telemetry-sensitive-log-interpolation
+    mode: taint
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: A sensitive identifier reaches a log argument or interpolation. Use an allowlisted, value-free event.
+    metadata:
+      category: security
+      confidence: medium
+      technology: [javascript, typescript]
+      references:
+        - ../../content/telemetry.md
+    pattern-sources:
+      - patterns:
+          - pattern: $SENSITIVE
+          - metavariable-regex:
+              metavariable: $SENSITIVE
+              regex: (?i)^(?:pan|card(?:number|_number|no)?|cvv|cvc|cid|pin|cpf|cnpj|(?:chave)?pix(?:key|_key)?|authorization|access[_-]?token|jwt|password|secret|api[_-]?key|email|e-mail|phone|telephone|mobile|(?:bank_?)?account(?:_?(?:number|no|id))?|(?:bank_?)?agency|agencia|token)$
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: 'console.$METHOD($ARG, ...)'
+              - pattern: '$LOGGER.$METHOD($ARG, ...)'
+              - pattern: 'console.$METHOD(..., $ARG, ...)'
+              - pattern: '$LOGGER.$METHOD(..., $ARG, ...)'
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(log|info|warn|error|debug|trace)$

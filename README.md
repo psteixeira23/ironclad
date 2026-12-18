@@ -107,6 +107,11 @@ guidance and its source status are documented in
 checksum should be published with each release archive; no checksum is published
 for this unreleased working tree.
 
+Executable Semgrep fixtures cover financial-number coercion and sensitive log
+fields, including direct, nested, spread, alias, and interpolation cases. See
+[`checks/semgrep/README.md`](checks/semgrep/README.md) for the supported syntax
+and its limits.
+
 ## Getting started
 
 Requires Node.js 18 or later.

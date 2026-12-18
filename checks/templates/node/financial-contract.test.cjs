@@ -422,16 +422,24 @@ test('charge, statement, refund, balance, and idempotency are isolated by authen
 test('operational records keep one correlation ID and omit sensitive canaries', async (t) => {
   const system = createSystem(t);
   const correlationId = '00000000-0000-4000-8000-000000000003';
-  await createAndSettle(system, { chargeId: 'telemetry-charge', correlationId });
+  const canaries = [
+    'SYNTHETIC_CPF_CANARY', 'SYNTHETIC_CARD_CANARY',
+    'SYNTHETIC_PIN_CANARY', 'SYNTHETIC_TOKEN_CANARY', 'SYNTHETIC_PAN_CANARY',
+    'SYNTHETIC_CVV_CANARY', 'SYNTHETIC_PIX_KEY_CANARY', 'SYNTHETIC_AGENCY_CANARY',
+    'SYNTHETIC_ACCOUNT_CANARY', 'SYNTHETIC_HEADER_CANARY', 'SYNTHETIC_NAME_CANARY',
+    'SYNTHETIC_EMAIL_CANARY', 'SYNTHETIC_PHONE_CANARY',
+  ];
+  await createAndSettle(system, {
+    chargeId: 'telemetry-charge', correlationId,
+    cpf: canaries[0], cardNumber: canaries[1], pin: canaries[2], token: canaries[3],
+    pan: canaries[4], cvv: canaries[5], pixKey: canaries[6], agency: canaries[7],
+    account: canaries[8], authorization: canaries[9], name: canaries[10],
+    email: canaries[11], phone: canaries[12],
+  });
   await system.refundCharge({
     principalId: 'user-alice', customerId: 'customer-alice', chargeId: 'telemetry-charge',
     amountCents: 80, currency: 'BRL', idempotencyKey: 'telemetry-refund',
   });
-  const canaries = [
-    'SYNTHETIC_CPF_CANARY', 'SYNTHETIC_CARD_CANARY',
-    'SYNTHETIC_PIN_CANARY', 'SYNTHETIC_TOKEN_CANARY', 'SYNTHETIC_PAN_CANARY',
-    'SYNTHETIC_CVV_CANARY', 'SYNTHETIC_PIX_KEY_CANARY',
-  ];
   await system.emitSyntheticCanaries(canaries);
   const signals = system.capturedSignals();
   const operationalEvents = signals.logs.filter((event) => [
@@ -439,11 +447,41 @@ test('operational records keep one correlation ID and omit sensitive canaries', 
   ].includes(event.eventName));
 
   assert.deepEqual(operationalEvents.map((event) => event.correlationId), [correlationId, correlationId, correlationId]);
-  const serializedLogs = JSON.stringify(signals.logs);
   const serializedSignals = JSON.stringify(signals);
-  for (const canary of canaries) assert.ok(!serializedLogs.includes(canary), `${canary} leaked into operational logs`);
-  for (const canary of canaries) assert.ok(!serializedSignals.includes(canary), `${canary} leaked into captured signals`);
-  assert.equal(serializedLogs.includes('customer-alice'), false, 'logs must not contain a customer identifier');
+  for (const canary of canaries) assert.ok(!serializedSignals.includes(canary), `${canary} leaked into a captured output boundary`);
+  for (const boundary of ['logs', 'spans', 'metrics', 'errors', 'audit']) {
+    assert.equal(JSON.stringify(signals[boundary]).includes('customer-alice'), false, `${boundary} must not contain a customer identifier`);
+  }
+  assert.ok(signals.spans.some((span) => span.correlationId === correlationId), 'span must carry the end-to-end correlation ID');
+  assert.ok(signals.errors.some((error) => error.code === 'SYNTHETIC_REJECTED'), 'error boundary must be exercised');
+  assert.deepEqual(signals.metrics[0].percentiles, { p50: 1, p95: 1, p99: 1 });
+  assert.ok(signals.metrics.every((metric) => system.telemetryMetricNames().includes(metric.name)), 'metric names must come from the fixed catalog');
+  for (const event of signals.logs) assert.equal(system.validateTelemetryEvent(event), true);
+  for (const auditEvent of signals.audit) {
+    assert.ok(auditEvent.actorId, 'audit events require an actor');
+    assert.ok(auditEvent.timestamp, 'audit events require a timestamp');
+  }
+});
+
+test('telemetry rejects events outside the closed catalog or missing required fields', (t) => {
+  const system = createSystem(t);
+  const valid = {
+    timestamp: '2026-01-01T00:00:00.000Z', level: 'info', eventName: 'payment.charge.created',
+    correlationId: '00000000-0000-4000-8000-000000000003', actorType: 'authenticated-user', outcome: 'pending',
+  };
+  assert.equal(system.validateTelemetryEvent(valid), true);
+  assert.throws(() => system.validateTelemetryEvent({ ...valid, eventName: 'payment.unregistered.event' }), errorWithCode('INVALID_TELEMETRY_EVENT'));
+  assert.throws(() => system.validateTelemetryEvent({ ...valid, customerName: 'synthetic-name' }), errorWithCode('INVALID_TELEMETRY_EVENT'));
+  const { actorType: _actorType, ...missingActor } = valid;
+  const { timestamp: _timestamp, ...missingTimestamp } = valid;
+  assert.throws(() => system.validateTelemetryEvent(missingActor), errorWithCode('INVALID_TELEMETRY_EVENT'));
+  assert.throws(() => system.validateTelemetryEvent(missingTimestamp), errorWithCode('INVALID_TELEMETRY_EVENT'));
+  assert.throws(() => system.validateTelemetryEvent({ ...valid, level: 'debug' }), errorWithCode('INVALID_TELEMETRY_EVENT'));
+  assert.ok(system.telemetryCatalog().every(({ name, level, required }) => name && ['info', 'warning', 'error'].includes(level) && required.includes('correlationId') && required.includes('actorType') && required.includes('timestamp')));
+  system.emitCatalogAmount(1200);
+  const allowedValueEvent = system.capturedSignals().logs.at(-1);
+  assert.equal(allowedValueEvent.amount_cents, 1200, 'money values may be emitted only when listed in that event allowlist');
+  assert.equal(Object.hasOwn(allowedValueEvent, 'arbitrary'), false, 'fields outside the event allowlist must be dropped');
 });
 
 test('invalid webhook signatures do not change payment state', async (t) => {

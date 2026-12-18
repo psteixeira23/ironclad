@@ -31,8 +31,15 @@ cutoff: an anchor on 31 January yields 28 February (29 in a leap year),
 then returns to 31 March. Contract cases also cover invalid transitions
 without mutation, conflicting key reuse, hostile token strings, concurrent
 debits, replay after refund, and stable statement pagination. Operational
-records share a UUID correlation ID and drop fields containing CPF, card,
-PIN, and token canaries.
+events use the fixture's closed telemetry catalog and include a correlation
+ID, actor, UTC timestamp, and catalog-defined level. The fixture captures logs,
+spans, metric names (including p50/p95/p99 latency), safe error responses, and
+audit records; audit entries always carry actor and timestamp. The canary test
+sends synthetic CPF, card, PIN, token, Pix key, branch, account, header, name,
+email, and phone values through an operation and exercises the error, span,
+metrics, operational-log, and audit boundaries; none may retain the values.
+This is contract evidence for the adapter shape, not proof about a production
+service or PSP.
 
 Run the contract in CI with the project's native Node version:
 
