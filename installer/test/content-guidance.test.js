@@ -49,6 +49,20 @@ const selectedFinancialGuidance = [
   'content/testing.md',
   'content/plan.md',
 ];
+assert.deepStrictEqual(selectedFinancialGuidance, [
+  'adapters/copilot/instructions.md.template',
+  'content/floor.md',
+  'content/task-routing.md',
+  'content/finance.md',
+  'content/payment-rails.md',
+  'content/concurrency.md',
+  'content/database.md',
+  'content/backend.md',
+  'content/security.md',
+  'content/resilience.md',
+  'content/testing.md',
+  'content/plan.md',
+], 'Copilot financial context selection must remain the measured base selection');
 const financialContextBytes = selectedFinancialGuidance.reduce((total, relativePath) => (
   total + Buffer.byteLength(
     // Windows checkouts may expand LF to CRLF; measure the guidance content, not checkout line endings.
@@ -56,10 +70,10 @@ const financialContextBytes = selectedFinancialGuidance.reduce((total, relativeP
     'utf8'
   )
 ), 0);
-const maxFinancialContextBytes = 39212;
+const maxFinancialContextBytes = 39251;
 assert.ok(
   financialContextBytes <= maxFinancialContextBytes,
   `financial Copilot guidance is ${financialContextBytes} UTF-8 bytes; must not exceed ${maxFinancialContextBytes}`
 );
 
-console.log(`content-guidance: routes, sandbox guidance, and financial Copilot context ${financialContextBytes} UTF-8 bytes (<= ${maxFinancialContextBytes}) passed`);
+console.log(`content-guidance: routes, sandbox guidance, exact 12-file financial Copilot context ${financialContextBytes} UTF-8 bytes (<= ${maxFinancialContextBytes}) passed`);

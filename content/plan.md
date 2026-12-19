@@ -13,7 +13,10 @@ trade-off, verification, and scope; wait for explicit approval before edits.
 ## Financial spec-lite
 
 Before changing money movement, balances, limits, fees, Pix/payments,
-authorization, or financial data, get approval for this one-screen spec:
+financial authorization, or financial data, get approval for this one-screen spec. Reuse
+a current approved project spec if it covers the relevant invariant,
+idempotency/retry, authorization, reconciliation/reversal, and recovery; record
+its path and content hash. Resolve missing material fields before editing.
 
 ```text
 Invariant:

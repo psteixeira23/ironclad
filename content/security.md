@@ -1,80 +1,62 @@
 # Security
 
-Pre-launch and ongoing security checklist.
+Use this guide to route security work and select controls for the actual
+threat model, platform, and data. It is not a universal pre-launch checklist
+or a security certification. Load `backend.md`, `backend-detail.md`,
+`frontend.md`, `database.md`, `lgpd.md`, or `operations.md` for the matching
+boundary.
 
-1. **API keys.** Never in client-side code, never committed to git, only
-   in environment variables loaded server-side.
-2. **Git secrets.** No `.env` file, credential, or private key is ever
-   committed. Check history for anything leaked in the past; rotate any
-   key that was ever committed, even if later removed, it stays in git
-   history regardless.
-3. **Database keys.** Only a minimal-privilege key is ever exposed
-   client-side. A service-role or admin-level key is never sent to a
-   client.
-4. **Row Level Security.** See the full treatment in `database.md`; this
-   item exists here as a checklist entry pointing there.
-5. **Protect sensitive data at rest** according to its classification,
-   threat model, storage architecture, and legal or contractual duties.
-   Provider-managed disk encryption may be sufficient for some systems;
-   use field-level encryption when it mitigates a real threat and keys can
-   be managed separately and safely.
-6. **Authentication enforced server-side** on every request. Never trust
-   a client-side check alone, such as hiding a button, to gate a
-   protected action.
-7. **Access restriction and IDOR.** Every endpoint that reads or mutates
-   a specific user's data verifies ownership first, see `backend.md`.
-8. **Mass assignment.** Only allow-listed fields are settable from client
-   input, see `backend.md`.
-9. **Cookies.** `HttpOnly`, `Secure`, and `SameSite` set on any session
-   or auth cookie, see `backend.md`.
-10. **Password hashing.** bcrypt, argon2, or scrypt with a proper cost
-    factor, see `backend.md`.
-11. **Rate limiting and API contract.** Rate limits on authentication,
-    password reset, and any expensive or abusable endpoint. An API
-    versioning strategy so breaking changes do not silently affect
-    existing clients. HTTP methods used per their real semantics. Request
-    and response schemas validated against a contract.
-12. **Bot protection** on public forms prone to abuse (signup, contact,
-    comments).
-13. **Parameterized queries, always.** Never interpolate user input
-    directly into SQL, shell commands, or templates.
-14. **Input validation server-side**, regardless of any client-side
-    validation.
-15. **Data over-exposure.** API responses return only the fields a client
-    needs, never a full database row, another user's data, or an
-    unfiltered join leaking unrelated records.
-16. **Upload restrictions.** See `backend.md`.
-17. **API response trimming.** No verbose error messages, stack traces,
-    or internal identifiers leaked in production responses.
-18. **Security headers.** `Content-Security-Policy`,
-    `X-Content-Type-Options: nosniff`, `X-Frame-Options` (or a CSP
-    `frame-ancestors` directive), and `Strict-Transport-Security` set
-    appropriately.
-19. **HTTPS enforced.** HTTP requests redirect to HTTPS, and sensitive
-    endpoints refuse to operate over plain HTTP in production.
-20. **Dependency supply-chain check.** Verify a package's name before
-    installing it, to catch typosquatting or dependency-confusion risk on
-    an internal-sounding name, and check for known vulnerabilities before
-    adding a new dependency.
-21. **Path traversal.** See `backend.md`.
-22. **CSRF (Cross-Site Request Forgery).** Every state-changing,
-    cookie-authenticated request is protected with a CSRF token, not
-    `SameSite` alone. See `backend.md`.
-23. **XSS (Cross-Site Scripting).** All rendered output is escaped by
-    default; raw HTML is only rendered through an allow-list sanitizer.
-    See `frontend.md`.
-24. **CORS.** An explicit origin allow-list, never a wildcard combined
-    with credentials. See `backend.md`.
-25. **Subresource Integrity.** Any third-party script loaded from a CDN
-    or external origin has an `integrity` hash, so a tampered version
-    fails to load instead of executing. See `frontend.md`.
-26. **Dynamic code execution.** No `eval()`, unrestricted deserializer,
-    or equivalent runs on user-supplied or externally-sourced input,
-    client-side or server-side. See `frontend.md` and `backend.md`.
+## Baseline
 
-"No vulnerabilities" is not an achievable absolute. The goal is
-eliminating known, testable vulnerability classes and following rigorous
-practice. Real security still requires human review, dependency scanning,
-and testing beyond what a checklist alone can guarantee.
+- Never commit credentials. Prefer a secret manager or workload identity.
+  Use environment variables only when deployment protects delivery, access,
+  logs, and rotation; they are a delivery mechanism, not a vault. Revoke
+  credentials exposed in source or history.
+- Authenticate and authorize each protected server operation. Derive identity
+  from trusted context, check resource ownership, and allow-list writable fields.
+- Treat external input as untrusted; validate schemas/domain constraints at
+  boundaries and minimize returned data and production errors.
+- Use SQL bind parameters for values. For subprocesses, use fixed executables
+  and argument arrays instead of shell-built command strings. For templates,
+  use context-aware output encoding and an allow-list sanitizer only when raw
+  HTML is required. These are distinct injection boundaries.
+- Hash passwords with an established, password-specific KDF from a maintained
+  library; never store plaintext or use a fast general-purpose hash. Verify
+  parameters against current platform guidance.
+- Check dependency identity, source, lockfile, and known vulnerabilities;
+  review updates and release provenance.
+- Apply rate limits, bot controls, CSRF, CORS, SSRF, upload checks, and security
+  headers as the endpoint requires. Provide accessible alternatives to abuse
+  challenges.
+- For browser applications, tailor CSP. Use SRI for immutable third-party
+  resources when supported; document threat-based exceptions. SRI does not
+  replace CSP.
 
-Related: `backend.md`, `frontend.md`, `database.md`, `lgpd.md`, `review-checklist.md`.
+## Verification profiles
+
+Select requirements that fit the system and record the evidence, owner, and
+exceptions. Do not copy a framework wholesale or claim compliance from a scan.
+
+| Scope | Reference | Evidence to retain |
+|---|---|---|
+| Web/API | [OWASP ASVS 5.0.0](https://asvs.owasp.org/) (stable 30 May 2025); select applicable requirements and level. | Requirement IDs mapped to test/review evidence, result, edition, and exception. |
+| Development lifecycle | [NIST SP 800-218 SSDF 1.1](https://csrc.nist.gov/pubs/sp/800/218/final) (final 3 February 2022); select applicable practices. | Threat/design and code reviews, CI, dependency/release provenance, and vulnerability-response evidence. |
+
+For either profile, verify the current official edition and applicability when
+the assessment is performed. These references organize evidence; they do not
+replace project-specific threat modeling, legal review, penetration testing,
+or required independent assessment.
+
+## Source review
+
+Owner: Ironclad maintainers. Checked 19 December 2026; confirm the official
+edition and publication status during each use, and review this section at
+least annually or when either source changes. ASVS version 5.0.0 is the edition
+identified above; NIST SP 800-218 v1.1 is the final edition identified above.
+
+## Related guidance
+
+`backend.md` and `backend-detail.md` cover server boundaries and HTTP risks;
+`frontend.md` covers rendering; `database.md` covers persistence and RLS;
+`lgpd.md` covers personal data; `operations.md` covers infrastructure,
+credentials, deployment, and release controls; `quality-gate.md` covers checks.

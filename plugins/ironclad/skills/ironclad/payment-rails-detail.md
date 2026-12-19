@@ -4,6 +4,12 @@ Use for Pix or card flows, including authorization, settlement, refunds, mandate
 
 ## Primary sources checked 2026-12-17
 
+Owner: Ironclad maintainers. Recheck primary sources at least every six months
+and before applying a control to a production payment flow. Source entries
+identify edition/status where confirmed; `Unconfirmed` items remain unresolved
+and must not be treated as current requirements. Record the confirmed edition,
+effective date, participant scope, and review date when this section changes.
+
 ### Banco Central do Brasil (BCB)
 
 - **B1 — Pix Regulation:** [Resolution BCB 1 of 12 August 2020](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?numero=1&tipo=Resolu%C3%A7%C3%A3o+BCB), consolidated version shown by BCB as updated 2 October 2026. It has provision-specific effective dates; check the amendment and participant scope before relying on one.

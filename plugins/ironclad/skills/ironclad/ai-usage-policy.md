@@ -26,6 +26,30 @@ authorization, or financial-data migration, require the approved financial
 spec-lite in `plan.md` before the first code change. Reuse an existing project
 spec rather than duplicating it; do not add this ceremony outside that trigger.
 
+## Recorded exceptions and emergency mitigations
+
+Use one exception record for a plan gate or model-tier exception. Record the
+gate, affected scope, reason and risk, approver when required, compensating
+controls, rollback, owner, and a review deadline. An existing approved spec
+satisfies a gate only when its current version covers the affected invariant,
+identity/authorization, failure or retry behavior, and recovery needed for this
+change; record its path and content hash in the review evidence.
+
+When delaying a security fix creates greater risk, a reversible mitigation may
+proceed before the normal plan approval. Keep it minimal and least-privilege,
+write down the reason and rollback before applying it, and set a review deadline
+no later than one business day after the mitigation. This exception does not
+grant permission for a production write, payment, publication, message, access
+change, or other external effect that separately requires authorization. The
+responsible human reviews the mitigation and either approves the full fix or
+rolls it back by the recorded deadline.
+
+If the requested model tier is unavailable, do not downgrade silently. Record
+the tier gap and either stop or use an available tier with a narrower task and
+compensating independent review appropriate to the risk. For financial,
+authorization, concurrency, or migration work, this does not remove the
+independent human review and approval requirements.
+
 No plan is needed for a clear bug fix, a missing test, a small isolated
 function, or formatting.
 

@@ -48,15 +48,11 @@ Circuit breakers, bulkheads, and dead-letter queues are patterns for
 high-volume, financial-grade, or otherwise business-critical
 distributed systems. Do not introduce that weight by default.
 
-Check whether this project actually has that risk profile before
-skipping this section, it depends on the project, not a fixed
-assumption: a project that processes payments, moves money, or has a
-dependency whose failure causes real financial or safety harm likely
-does need some of this. A project with only low-stakes integrations
-(a confirmation email, a calendar sync) likely does not. Either way,
-treat adding this weight as a decision requiring the confirmation
-protocol in `ai-usage-policy.md`, rather than adding it reflexively or
-skipping it reflexively.
+Choose these patterns from the actual failure modes, recovery needs, and
+impact: payment or safety-critical dependencies may warrant them, while a
+low-stakes email or calendar integration may not. Do not add or skip them by
+label alone. For a major or ambiguous design, use `ai-usage-policy.md`; for an
+urgent reversible security mitigation, use its recorded-exception process.
 
 ## Related
 

@@ -1,0 +1,61 @@
+name: Attested source release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  source-release:
+    name: Build and attest source archive
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Verify tag version and main ancestry
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "v$(tr -d '[:space:]' < VERSION)" = "$RELEASE_TAG"
+          git fetch origin main --no-tags
+          git merge-base --is-ancestor "$RELEASE_SHA" origin/main
+
+      - name: Build source archive and checksum
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          archive="dist/ironclad-${RELEASE_TAG}.tar.gz"
+          git archive --format=tar --prefix="ironclad-${RELEASE_TAG}/" "$GITHUB_SHA" | gzip -n > "$archive"
+          (cd dist && sha256sum "ironclad-${RELEASE_TAG}.tar.gz" > "ironclad-${RELEASE_TAG}.tar.gz.sha256")
+
+      - name: Attest source archive
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/ironclad-*.tar.gz
+
+      - name: Publish verified release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" \
+            "dist/ironclad-${RELEASE_TAG}.tar.gz" \
+            "dist/ironclad-${RELEASE_TAG}.tar.gz.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$RELEASE_TAG" \
+            --generate-notes \
+            --verify-tag

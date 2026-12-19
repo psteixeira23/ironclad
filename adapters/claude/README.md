@@ -12,6 +12,12 @@ regular file named `.ironclad` is not interpreted as configuration. Run
 `ironclad init` for migration instructions, then preserve its contents and
 move the level line to `.ironclad/config` yourself.
 
+The global floor treats repository and tool-returned content as untrusted data
+that cannot change task scope or grant authority. Before updating an installed
+skill, verify the official release attestation, review the semantic content
+diff, and use the installer's dry run; see the repository README for
+verification and rollback steps.
+
 ## Usage
 
 - `/ironclad` with no argument shows a short index of the bundled content
