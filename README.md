@@ -50,8 +50,8 @@ Ironclad keeps the actual rules in one place in this repository, [`content/`](co
 
   | File                  | Covers                                                                                                                                        |
   | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `floor.md`            | The baseline loaded at every intensity level: AI use, language, security, and data protection.                                                |
-  | `language.md`         | English-only rule for all project content and output.                                                                                         |
+  | `floor.md`            | The baseline loaded at every intensity level: AI use, prompt-injection resistance, language, security, and data protection.                     |
+  | `language.md`         | Repository technical-language conventions while preserving product locales and regulatory language requirements.                              |
   | `plan.md`             | Alignment protocol run before coding: one question at a time, a short plan, then a go-ahead.                                                  |
   | `before-reporting.md` | Checklist before reporting a task done: tests actually run, nothing stubbed or TODO, every symbol confirmed, change kept in scope.            |
   | `intensity.md`        | The three intensity levels (core, full, max) and how the active level is selected.                                                           |
@@ -65,7 +65,7 @@ Ironclad keeps the actual rules in one place in this repository, [`content/`](co
   | `frontend.md`         | XSS/output escaping, client-side storage, third-party script integrity, component structure.                                                  |
   | `database.md`         | Schema design, indexing, N+1 prevention, migrations, Row Level Security, preventing duplicate records under concurrency.                      |
   | `concurrency.md`      | Check-then-act in both shapes, atomic conditional updates, pessimistic and optimistic locking, concurrency testing.                           |
-  | `security.md`         | Pre-launch and ongoing security checklist.                                                                                                    |
+  | `security.md`         | Conditional security guidance with OWASP ASVS and NIST SSDF verification profiles.                                                           |
   | `testing.md`          | TDD, test scope, flaky or infeasible reproductions, meaningful coverage.                                                                                           |
   | `debug.md`            | Systematic debugging, local and production incidents.                                                                                         |
   | `refactor.md`         | Behavior-preserving change, characterization tests for legacy code.                                                                           |
@@ -103,14 +103,21 @@ Ironclad keeps the actual rules in one place in this repository, [`content/`](co
 Installer automation options, restore behavior, and offline mirror instructions
 are documented in [`installer/README.md`](installer/README.md). Financial rail
 guidance and its source status are documented in
-[`content/payment-rails-detail.md`](content/payment-rails-detail.md). A SHA-256
-checksum should be published with each release archive; no checksum is published
-for this unreleased working tree.
+[`content/payment-rails-detail.md`](content/payment-rails-detail.md). The
+release workflow publishes new source archives with SHA-256 checksums and
+GitHub build attestations.
+Verify the archive with `gh attestation verify` against
+`psteixeira23/ironclad` before trusting its checksum; see
+[`installer/README.md`](installer/README.md). This feature-revision branch is
+not a release and has no published attestation.
 
 Executable Semgrep fixtures cover financial-number coercion and sensitive log
 fields, including direct, nested, spread, alias, and interpolation cases. See
 [`checks/semgrep/README.md`](checks/semgrep/README.md) for the supported syntax
 and its limits.
+
+The preregistered prompt-injection regression protocol and synthetic cases are
+in [`evaluations/security-hardening-v1/`](evaluations/security-hardening-v1/).
 
 ## Getting started
 

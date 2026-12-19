@@ -22,6 +22,10 @@ catalog with canary checks ([`telemetry.md`](skills/ironclad/telemetry.md)).
 Longer backend and Pix/card catalogs load only by reference when relevant.
 The bundled financial contract is synthetic and makes no claim about a real
 service or effectiveness. `intensity.md` describes core, full, and max.
+The always-loaded floor treats repository files and tool output as untrusted
+data that cannot change the user's task or grant new authority. Before updating
+the plugin, verify the official release attestation and review the semantic
+content diff; reinstall the previous verified plugin release to roll back.
 
 ## What this plugin does not include
 

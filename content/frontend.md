@@ -26,8 +26,11 @@ of framework.
 
 ## Third-party scripts and dynamic code execution
 
-- Every script tag that points to a third-party origin carries a Subresource
-  Integrity (`integrity`) hash, so a tampered copy is rejected by the browser.
+- Use Subresource Integrity (`integrity`) for immutable third-party scripts
+  when the loading platform supports stable integrity metadata. If dynamic
+  loading or a platform constraint prevents it, record the threat-based
+  exception and compensating control. Tailor CSP separately; neither control
+  replaces the other.
 - Do not build code from strings. Untrusted input, user-supplied or from an
   external source, never reaches `eval()`, `new Function()`, or a string
   argument to `setTimeout` or `setInterval`. Parse untrusted JSON with

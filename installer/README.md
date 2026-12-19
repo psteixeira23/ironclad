@@ -82,6 +82,34 @@ installer's recorded version and preserves locally changed files.
    `.ironclad/ironclad-content/`, so the project instructions work without
    the user's home-directory installation.
 
+## Release verification and update rollback
+
+Use releases from the official repository, `https://github.com/psteixeira23/ironclad`.
+Each version tag must match the `VERSION` file and point to a commit reachable
+from `main`. The release workflow builds a source archive from that commit,
+publishes a SHA-256 checksum, and creates a GitHub artifact attestation for the
+archive. Verify the attestation before trusting the checksum:
+
+```bash
+gh attestation verify ironclad-vX.Y.Z.tar.gz --repo psteixeira23/ironclad
+sha256sum --check ironclad-vX.Y.Z.tar.gz.sha256
+```
+
+Inspect the verification result's repository, workflow, source ref, and source
+commit. A checksum from the same unauthenticated source as the archive does not
+authenticate either file. Before updating an installed skill, inspect the
+semantic diff of `content/`, adapters, and plugin against the currently
+installed verified tag, then inspect the installer's dry run. Do not refresh an
+install when provenance verification fails or the change is not understood.
+
+To roll back an update, run the installer from the previous verified release
+and select the same harnesses. To remove the installation and restore the
+pre-install snapshot, use `node installer/install.js --uninstall --dry-run`,
+review its paths, then run `node installer/install.js --uninstall --yes`.
+Uninstall restores the original pre-install state; it does not restore the
+immediately previous version. The Codex manifest and installer state preserve
+local edits according to their documented ownership rules.
+
 Before the first install or uninstall mutation, the installer writes a
 0600 recovery journal at `~/.ironclad-install-journal.json` with file
 contents and modes, flushes it, then applies the planned changes. A failed

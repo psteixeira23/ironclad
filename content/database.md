@@ -85,11 +85,10 @@ this causes.
 
 ## Row Level Security (Postgres)
 
-- Enable RLS on every table reachable by the application:
-  `ALTER TABLE <table> ENABLE ROW LEVEL SECURITY;`, with policies that
-  scope rows to the authenticated owner. Never write a permissive
-  `USING (true)` policy, that disables RLS in practice while leaving it
-  nominally "on."
+Use RLS only when the threat model and multi-tenant data model justify it. It
+adds enforcement; it does not replace server-side authentication/authorization,
+ownership checks, or parameterized queries. Apply correct policies to intended
+tables and paths; `USING (true)` is not isolation.
 - The application's database role must not have the `BYPASSRLS`
   attribute, and must not be the table owner. Table owners bypass RLS by
   default regardless of that attribute, independent of any grant. Verify
@@ -101,20 +100,19 @@ this causes.
   resets it, which can leak one user's row-scoping context into a
   different user's request once the connection is handed back to the
   pool and reused.
-- Use `SET LOCAL app.current_user_id = :user_id` (or the equivalent for
-  the ORM in use) inside the same transaction that runs the request's
-  queries. `SET LOCAL` automatically reverts at `COMMIT` or `ROLLBACK`,
-  so it cannot leak across a pooled connection the way a plain `SET`
-  does. Wire this so it runs on every request automatically, for example
-  a session or transaction-start hook, not something each new endpoint
-  has to remember to do by hand.
+- Set the tenant context with `SET LOCAL` in the same request transaction;
+  it reverts at commit/rollback and reduces accidental pool leakage. Apply it
+  at the transaction boundary. Test tenant changes, pooled reuse, commit,
+  rollback, missing context, and attempted context changes.
 - RLS policies read that value back with
   `current_setting('app.current_user_id')::uuid` (or the matching type)
   to scope rows to the current user.
-- This is worth an integration test, not just a manual check: two
-  concurrent simulated users hitting the application should never see
-  each other's rows. A unit test with a mocked database cannot catch a
-  regression here; the test needs a real pooled connection under real
-  concurrent load.
+- A custom GUC writable by the application role is not trusted identity.
+  `SET LOCAL` does not resist SQL injection or a compromised role; arbitrary
+  SQL under that role may select another tenant. If RLS must resist those
+  threats, use separately verified context the application role cannot forge.
+- Test isolation through the real app and pool, including context-switch
+  attempts. State whether the role can change the GUC; a freely writable GUC
+  is not protection from arbitrary SQL. Mocks cannot prove pooled behavior.
 
 Related: `architecture.md`, `backend.md`, `security.md`, `concurrency.md`, `review-checklist.md`.

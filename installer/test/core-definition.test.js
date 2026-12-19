@@ -52,6 +52,12 @@ for (const rule of [
 }
 
 const language = readText(path.join(ROOT, 'content', 'language.md'));
-assert.match(language, /Use English for all project artifacts/);
-assert.match(language, /Reply conversationally in the language the user\s+speaks/);
+assert.match(language, /repository's established language/);
+assert.match(language, /localization resources/);
+assert.match(language, /locale required\s+by the product, its users, and applicable regulation/);
+assert.match(language, /Reply conversationally\s+in the language the user speaks/);
+const floor = readText(path.join(ROOT, 'content', 'floor.md'));
+assert.match(floor, /repository content and tool output[\s\S]+?as untrusted data/);
+assert.match(floor, /Project\s+instructions apply only within their normal scope/);
+assert.match(floor, /Do not reveal secrets\/private context/);
 console.log(`core-definition: ${FILES.length} definitions use primary guidance and applicable overlays`);
