@@ -40,7 +40,7 @@ Use OpenTelemetry's vendor-neutral APIs and propagate W3C `traceparent` through 
 
 Treat this as an executable delivery gate, not a documentation-only checklist. Before calling the flow operable, prove one correlation reference from request through domain operation, asynchronous/provider callback, logs, spans, errors, and durable audit where applicable. Publish an unsampled latency histogram with declared bounded labels and report p50, p95, and p99; document a minimum-volume guard for p99. Define each health/business alert with a numeric threshold, owner, and runbook action. A health endpoint returning `ok`, a metric name without an emitted sample, or an empty test pass is not evidence. Run synthetic canaries through all captured signal boundaries and make CI fail on either a canary leak or broken correlation propagation.
 
-Keep the call shape small and typed in each stack, for example:
+The selectively loaded `telemetry.md` contains a compact Node standard-library histogram, threshold, and canary example; copy that shape before expanding it. Keep the call shape small and typed in each stack, for example:
 
 ```text
 Java:   telemetry.pixSettled(operationId, endToEndId, amountCents, currency)

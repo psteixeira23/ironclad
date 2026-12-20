@@ -32,14 +32,19 @@ then returns to 31 March. Contract cases also cover invalid transitions
 without mutation, conflicting key reuse, hostile token strings, concurrent
 debits, replay after refund, and stable statement pagination. Operational
 events use the fixture's closed telemetry catalog and include a correlation
-ID, actor, UTC timestamp, and catalog-defined level. The fixture captures logs,
-spans, metric names (including p50/p95/p99 latency), safe error responses, and
-audit records; audit entries always carry actor and timestamp. The canary test
-sends synthetic CPF, card, PIN, token, Pix key, branch, account, header, name,
-email, and phone values through an operation and exercises the error, span,
-metrics, operational-log, and audit boundaries; none may retain the values.
-This is contract evidence for the adapter shape, not proof about a production
-service or PSP.
+ID, actor, UTC timestamp, and catalog-defined level. The fixture calculates
+p50/p95/p99 upper-bound estimates from declared histogram buckets, withholds
+p99 below 100 observations, and constrains metric labels to operation, result,
+and method enums. Its health rule has a numeric threshold, five-minute window,
+owner, and action, and the contract crosses the threshold in a test. Audit
+entries always carry actor and timestamp.
+
+The canary test drives unique synthetic CPF, card, PIN, token, Pix key, branch,
+account, header, name, email, and phone values through success and failure,
+then checks logs, spans, metrics, safe errors, and audit for leaks and a changed
+correlation ID. CI mutation tests inject a canary into output and break
+correlation; both must fail the contract. This is contract evidence for the
+adapter shape, not proof about a production service or PSP.
 
 Run the contract in CI with the project's native Node version:
 

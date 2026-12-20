@@ -131,9 +131,10 @@ for (const contract of [
   assert.ok(contract.test(telemetry), `telemetry.md is missing contract: ${contract}`);
 }
 assert.match(telemetryLens, /conditional review aid/);
-assert.match(telemetryCore, /request ID alone is not end-to-end correlation/i);
-assert.match(telemetryCore, /mutation-test a canary leak and a changed correlation link/i);
-assert.match(telemetryCore, /definition of done: the service code, executable contract tests, and CI command/i);
+assert.match(telemetryCore, /same end-to-end ID across signals/i);
+assert.match(telemetryCore, /p50: percentile.*p95: percentile.*p99: percentile/i);
+assert.match(telemetryCore, /canary: exercise success\/failure/i);
+assert.match(telemetryCore, /Gate.*prove all four.*incomplete/i);
 assert.match(telemetryLens, /canary tests/i);
 assert.match(prReview, /observability` \(`pr-review-observability\.md`/);
 assert.match(prReview, /CLI selects it for signal-related paths/);

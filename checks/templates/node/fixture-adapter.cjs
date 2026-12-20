@@ -18,7 +18,17 @@ const TELEMETRY_CATALOG = new Map([
   ['payment.webhook.duplicate', { level: 'warning', required: ['timestamp', 'level', 'eventName', 'correlationId', 'actorType', 'outcome'], allowed: [] }],
   ['payment.synthetic.canary_check', { level: 'info', required: ['timestamp', 'level', 'eventName', 'correlationId', 'actorType', 'outcome'], allowed: [] }],
 ]);
-const TELEMETRY_METRIC_NAMES = new Set(['payment.operation.duration_ms', 'telemetry.dropped_field']);
+const TELEMETRY_METRIC_NAMES = new Set(['payment.operation.duration_ms', 'payment.error_ratio', 'telemetry.dropped_field']);
+const HISTOGRAM_BOUNDS = [10, 25, 50, 100, 250, 500, 1000, 10000];
+const METRIC_LABELS = {
+  operation: new Set(['payment', 'webhook', 'refund']),
+  result: new Set(['success', 'rejected', 'failed']),
+  method: new Set(['pix', 'card', 'other']),
+};
+const HEALTH_ALERT = {
+  metric: 'payment.error_ratio', threshold: 0.01, windowMinutes: 5,
+  owner: 'payments-on-call', action: 'page on-call; follow payment-error runbook',
+};
 
 function failure(code, message) {
   const error = new Error(message);
@@ -130,6 +140,7 @@ module.exports.createTestSystem = function createTestSystem() {
   const operationalLogs = [];
   const spans = [];
   const errorResponses = [];
+  const latencyHistograms = new Map();
   const statementCursors = new Map();
   let droppedTelemetryFields = 0;
   let sequence = 0;
@@ -205,12 +216,43 @@ module.exports.createTestSystem = function createTestSystem() {
       }
     }
     operationalLogs.push(event);
+    observeLatency(1, {
+      operation: eventName.includes('webhook') ? 'webhook' : eventName.includes('refund') ? 'refund' : 'payment',
+      result: outcome === 'rejected' ? 'rejected' : outcome === 'failed' ? 'failed' : 'success',
+      method: 'other',
+    });
     const spanAttributes = { ...extraFields, eventName, correlationId, actorType, outcome };
     spans.push({
       timestamp: event.timestamp, name: spanAttributes.eventName,
       correlationId: spanAttributes.correlationId, actorType: spanAttributes.actorType,
       outcome: spanAttributes.outcome,
     });
+  }
+
+  function observeLatency(durationMs, labels) {
+    if (!Number.isFinite(durationMs) || durationMs < 0 || durationMs > HISTOGRAM_BOUNDS.at(-1)
+      || Object.entries(METRIC_LABELS).some(([name, allowed]) => !allowed.has(labels[name]))) {
+      throw failure('INVALID_METRIC', 'duration or closed metric label is invalid');
+    }
+    const key = JSON.stringify([labels.operation, labels.result, labels.method]);
+    if (!latencyHistograms.has(key)) {
+      latencyHistograms.set(key, { labels: { ...labels }, count: 0, buckets: new Map(HISTOGRAM_BOUNDS.map((bound) => [bound, 0])) });
+    }
+    const histogram = latencyHistograms.get(key);
+    const bound = HISTOGRAM_BOUNDS.find((limit) => durationMs <= limit);
+    histogram.count += 1;
+    histogram.buckets.set(bound, histogram.buckets.get(bound) + 1);
+  }
+
+  function histogramPercentile(histogram, quantile) {
+    if (histogram.count < 100) return null;
+    const rank = Math.ceil(histogram.count * quantile);
+    let cumulative = 0;
+    for (const bound of HISTOGRAM_BOUNDS) {
+      cumulative += histogram.buckets.get(bound);
+      if (cumulative >= rank) return bound;
+    }
+    return null;
   }
 
   function safeErrorResponse(error, untrustedContext) {
@@ -510,35 +552,49 @@ module.exports.createTestSystem = function createTestSystem() {
       const owner = customerFor({ principalId, customerId });
       return clone(audit.filter((event) => event.customerId === owner));
     },
-    async emitSyntheticCanaries(values) {
+    async emitSyntheticCanaries(values, correlationId = '00000000-0000-4000-8000-000000000001') {
       const [cpf, card, pin, token, pan, cvv, pixKey, agency, account, header, name, email, phone] = values;
-      const correlationId = '00000000-0000-4000-8000-000000000001';
       const untrustedFields = { cpf, card, pin, token, pan, cvv, pixKey, agency, account, header, name, email, phone };
-      recordOperationalEvent({
-        correlationId,
-        eventName: 'payment.synthetic.canary_check',
-        outcome: 'success',
-        actorType: 'authenticated-user',
-        extraFields: untrustedFields,
-      });
-      // Exercise error and audit boundaries with the same untrusted context; retain only fixed fields.
-      errorResponses.push(safeErrorResponse(failure('SYNTHETIC_REJECTED', 'synthetic failure'), {
-        ...untrustedFields, correlationId,
-      }));
-      appendAudit({
-        customerId: 'customer-alice', correlationId,
-        operationId: 'synthetic-canary', type: 'synthetic-canary-redacted', actorId: 'synthetic-user',
-        untrustedFields,
-      });
+      for (const outcome of ['success', 'failed']) {
+        recordOperationalEvent({
+          correlationId, eventName: 'payment.synthetic.canary_check', outcome,
+          actorType: 'authenticated-user', extraFields: untrustedFields,
+        });
+        if (outcome === 'failed') {
+          errorResponses.push(safeErrorResponse(failure('SYNTHETIC_REJECTED', 'synthetic failure'), {
+            ...untrustedFields, correlationId,
+          }));
+        }
+        appendAudit({
+          customerId: 'customer-alice', correlationId,
+          operationId: `synthetic-canary-${outcome}`, type: `synthetic-canary-${outcome}`,
+          actorId: 'synthetic-user', untrustedFields,
+        });
+      }
+    },
+    observeSyntheticLatencies(values) {
+      for (const durationMs of values) observeLatency(durationMs, { operation: 'payment', result: 'success', method: 'pix' });
+    },
+    health(errorRatio) {
+      return { status: errorRatio > HEALTH_ALERT.threshold ? 'alert' : 'ok', errorRatio, ...HEALTH_ALERT };
     },
     capturedSignals() {
       return {
         logs: clone(operationalLogs),
         spans: clone(spans),
         metrics: [
-          { name: 'payment.operation.duration_ms', percentiles: { p50: 1, p95: 1, p99: 1 } },
+          ...[...latencyHistograms.values()].map((histogram) => ({
+            name: 'payment.operation.duration_ms', labels: { ...histogram.labels }, count: histogram.count,
+            buckets: Object.fromEntries(histogram.buckets),
+            percentiles: {
+              p50: histogramPercentile(histogram, 0.50),
+              p95: histogramPercentile(histogram, 0.95),
+              p99: histogramPercentile(histogram, 0.99),
+            },
+          })),
           { name: 'telemetry.dropped_field', value: droppedTelemetryFields },
         ],
+        health: this.health(0),
         errors: clone(errorResponses),
         audit: clone(audit.map(({ customerId: _customerId, ...event }) => event)),
       };

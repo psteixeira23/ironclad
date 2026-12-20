@@ -28,9 +28,9 @@ function contractFails(adapterSource, mutation) {
 }
 
 try {
-  const leakAnchor = '      // Exercise error and audit boundaries with the same untrusted context; retain only fixed fields.';
+  const leakAnchor = '    operationalLogs.push(event);';
   assert.ok(original.includes(leakAnchor), 'leak mutation anchor must remain present');
-  const leakMutation = original.replace(leakAnchor, '      operationalLogs.push({ ...untrustedFields });\n' + leakAnchor);
+  const leakMutation = original.replace(leakAnchor, `${leakAnchor}\n    operationalLogs.push({ ...extraFields });`);
   assert.ok(contractFails(leakMutation, 'canary-leak'), 'contract suite must fail when a canary is emitted to logs');
 
   const correlationAnchor = "recordOperationalEvent({ correlationId, eventName: 'payment.charge.created'";
