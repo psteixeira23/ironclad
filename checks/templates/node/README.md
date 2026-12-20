@@ -54,3 +54,9 @@ concurrent promises and webhook replay tests do not prove a production
 database, PSP, or service is correct. For a real change, run these cases
 through the project's actual adapter and test infrastructure; if unavailable,
 report the financial change incomplete.
+
+Repository CI also runs `financial-contract-mutation.test.cjs`. It mutates the
+synthetic adapter once to emit a canary and once to break end-to-end correlation,
+then requires the contract suite to fail for both mutations. This proves the
+fixture catches those regressions; it does not prove a production adapter is
+covered unless that adapter runs the same contract suite.

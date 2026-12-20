@@ -73,7 +73,8 @@ The table describes guidance the agent is instructed to follow, not enforcement.
   | `refactor.md`         | Behavior-preserving change, characterization tests for legacy code.                                                                           |
   | `commits.md`          | Conventional Commits format, message content and length.                                                                                      |
   | `observability.md`    | Guidance for instrumenting a system and detecting when something is wrong; generated-service effectiveness is unmeasured pending M16.                                                                                 |
-  | `telemetry.md`        | Prescriptive financial event telemetry guidance and a synthetic contract; effectiveness remains unmeasured pending M16.                                             |
+  | `telemetry.md`        | Required operational guidance for new or changed financial services, with synthetic canary and correlation failure gates; effectiveness remains subject to M16 evidence. |
+  | `telemetry-reference.md` | Detailed financial event catalog, privacy field rules, metrics, tracing, and audit separation for deeper review. |
   | `resilience.md`       | Timeouts, retries, idempotency, graceful degradation for outbound calls.                                                                      |
   | `mobile.md`           | Native app lifecycle, permissions, offline behavior, accessibility, and platform testing.                                                     |
   | `data-ml.md`          | Data pipelines, notebooks, model evaluation, reproducibility, and privacy boundaries.                                                        |

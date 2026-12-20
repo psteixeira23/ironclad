@@ -12,8 +12,8 @@ Load the most specific primary for each changed behavior. Related references are
 |---|---|---|
 | Plan-first confirmation: schema change, new dependency, architecture decision, significant restructuring, major upgrade, or hard-to-reverse/ambiguous work | `plan.md` | `ai-usage-policy.md` |
 | Architecture, paradigm, module boundary, or ownership decision | `architecture.md` | Add the primary guidance for the affected behavior; `testing.md` when behavior changes |
-| Money movement, financial transaction, balance, ledger, or financial state | `finance.md` | `testing.md`; `database.md` for persisted ledger state; `concurrency.md` for balances or retries; `security.md` and `lgpd.md` where applicable |
-| Pix or card payment rails, mandates, settlement, refunds, MED, or disputes | `payment-rails.md` | `finance.md`; `resilience.md` for PSP/webhook behavior; `security.md` and `lgpd.md` where applicable |
+| Money movement, financial transaction, balance, ledger, or financial state | `finance.md` and `telemetry.md` for any new or changed service/flow that must be operated or diagnosed | `testing.md`; `database.md` for persisted ledger state; `concurrency.md` for balances or retries; `security.md` and `lgpd.md` where applicable |
+| Pix or card payment rails, mandates, settlement, refunds, MED, or disputes | `payment-rails.md` | `finance.md` and `telemetry.md` for any new or changed service/flow that must be operated or diagnosed; `resilience.md` for PSP/webhook behavior; `security.md` and `lgpd.md` where applicable |
 | Financial transaction telemetry, outcome signals, or business audit events | `telemetry.md` | `security.md` and `lgpd.md` when applicable |
 | API, backend, or service behavior | `backend.md` | `testing.md` for behavior changes |
 | Frontend, web UI, or rendering | `frontend.md` | `testing.md` |
