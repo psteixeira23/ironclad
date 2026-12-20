@@ -11,6 +11,9 @@ const railsDetail = readText(path.join(ROOT, 'content', 'payment-rails-detail.md
 const backend = readText(path.join(ROOT, 'content', 'backend.md'));
 const paymentRailsCatalog = `${rails}\n${railsDetail}`;
 const telemetryCore = readText(path.join(ROOT, 'content', 'telemetry.md'));
+const telemetryTemplate = readText(path.join(ROOT, 'content', 'templates', 'node', 'telemetry.cjs'));
+const telemetryCanary = readText(path.join(ROOT, 'content', 'templates', 'node', 'telemetry-canary.test.cjs'));
+const telemetryGate = readText(path.join(ROOT, 'content', 'templates', 'node', 'verify-telemetry.cjs'));
 const telemetry = `${telemetryCore}\n${readText(path.join(ROOT, 'content', 'telemetry-reference.md'))}`;
 const telemetryLens = readText(path.join(ROOT, 'content', 'pr-review-observability.md'));
 const routing = readText(path.join(ROOT, 'content', 'task-routing.md'));
@@ -131,10 +134,15 @@ for (const contract of [
   assert.ok(contract.test(telemetry), `telemetry.md is missing contract: ${contract}`);
 }
 assert.match(telemetryLens, /conditional review aid/);
-assert.match(telemetryCore, /same end-to-end ID across signals/i);
-assert.match(telemetryCore, /p50: percentile.*p95: percentile.*p99: percentile/i);
-assert.match(telemetryCore, /canary: exercise success\/failure/i);
-assert.match(telemetryCore, /Gate.*prove all four.*incomplete/i);
+assert.match(telemetryCore, /copy the ready-to-run artifact/i);
+assert.match(telemetryCore, /content\/templates\/node/i);
+assert.match(telemetryTemplate, /p50: percentile.*p95: percentile.*p99: percentile/i);
+assert.match(telemetryTemplate, /HEALTH_ALERT/);
+assert.match(telemetryTemplate, /CHANNEL_FIELDS/);
+assert.match(telemetryTemplate, /correlationId/);
+assert.match(telemetryCanary, /success.*failure|success.*failed/i);
+assert.match(telemetryCanary, /logs.*metrics.*errors.*audit/i);
+assert.match(telemetryGate, /direct console emission outside (?:the )?sole emitter/i);
 assert.match(telemetryLens, /canary tests/i);
 assert.match(prReview, /observability` \(`pr-review-observability\.md`/);
 assert.match(prReview, /CLI selects it for signal-related paths/);

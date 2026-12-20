@@ -73,7 +73,7 @@ The table describes guidance the agent is instructed to follow, not enforcement.
   | `refactor.md`         | Behavior-preserving change, characterization tests for legacy code.                                                                           |
   | `commits.md`          | Conventional Commits format, message content and length.                                                                                      |
   | `observability.md`    | Guidance for instrumenting a system and detecting when something is wrong; generated-service effectiveness is unmeasured pending M16.                                                                                 |
-  | `telemetry.md`        | Required operational guidance with a copyable standard-library histogram, bounded metric labels, numeric health threshold, and canary/correlation delivery gate; effectiveness remains subject to M16 evidence. |
+  | `telemetry.md`        | Required financial telemetry guidance that points to the delivered Node template and executable gate; generated-service effectiveness remains subject to M16 evidence. |
   | `telemetry-reference.md` | Detailed financial event catalog, privacy field rules, metrics, tracing, and audit separation for deeper review. |
   | `resilience.md`       | Timeouts, retries, idempotency, graceful degradation for outbound calls.                                                                      |
   | `mobile.md`           | Native app lifecycle, permissions, offline behavior, accessibility, and platform testing.                                                     |
@@ -97,6 +97,7 @@ The table describes guidance the agent is instructed to follow, not enforcement.
 
 - **`adapters/`**, per-harness templates that reference `content/` rather than copying it.
 - **`installer/`**, a cross-platform Node.js CLI that installs the adapters for the harness(es) you choose, at the global, per-user scope (under the current user's home directory), so they apply to every project that user opens.
+- **`content/templates/node/`**, a standard-library financial telemetry module, canary test, configuration, and delivery gate. The installer puts it at `~/.ironclad/templates/node/`; copy it into a new service before functional code and run `node ./verify-telemetry.cjs` after adapting the canary to the real service boundary.
 - **`bin/ironclad`**, a small global command the installer copies into a per-platform bin directory; adding that directory to your `PATH` may need the manual step the installer prints, see "Getting started" below. Used for `ironclad init` and to check the installed version (`ironclad --version`).
 - **`VERSION`**, the single source of truth for the current version, bumped automatically by the `pre-push` git hook, see "Versioning" below.
 

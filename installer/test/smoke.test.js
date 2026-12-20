@@ -47,6 +47,9 @@ function run() {
     fs.existsSync(path.join(home, '.ironclad', 'VERSION')),
     'VERSION not copied to ~/.ironclad'
   );
+  for (const name of ['telemetry.cjs', 'telemetry-canary.test.cjs', 'verify-telemetry.cjs', 'ironclad-telemetry.config.json']) {
+    assert.ok(fs.existsSync(path.join(home, '.ironclad', 'templates', 'node', name)), `installed telemetry template missing: ${name}`);
+  }
 
   // 3. Claude skill: SKILL.md plus every content file copied flat
   const skillDir = path.join(home, '.claude', 'skills', 'ironclad');
@@ -57,6 +60,7 @@ function run() {
       `Claude skill missing content file: ${f}`
     );
   }
+  assert.ok(fs.existsSync(path.join(skillDir, 'templates', 'node', 'telemetry.cjs')), 'Claude skill telemetry template missing');
 
   // 4. bin command, at the platform-specific path
   const cliPaths = installedCliPaths(home);

@@ -75,3 +75,25 @@ assert.ok(
 );
 
 console.log(`content-guidance: routes, sandbox guidance, exact 11-file financial Copilot context ${financialContextBytes} UTF-8 bytes (<= ${maxFinancialContextBytes}) passed`);
+
+const codexFinancialGuidance = [
+  'adapters/codex/SKILL.md.template',
+  'content/floor.md',
+  'content/task-routing.md',
+  'content/finance.md',
+  'content/telemetry.md',
+  'content/concurrency.md',
+  'content/database.md',
+  'content/backend.md',
+  'content/security.md',
+  'content/resilience.md',
+  'content/testing.md',
+];
+const codexFinancialContextBytes = codexFinancialGuidance.reduce((total, relativePath) => (
+  total + Buffer.byteLength(readText(path.join(__dirname, '..', '..', relativePath)), 'utf8')
+), 0);
+assert.ok(
+  codexFinancialContextBytes <= maxFinancialContextBytes,
+  `financial Codex guidance is ${codexFinancialContextBytes} UTF-8 bytes; must not exceed ${maxFinancialContextBytes}`
+);
+console.log(`content-guidance: equivalent 11-file financial Codex context ${codexFinancialContextBytes} UTF-8 bytes (<= ${maxFinancialContextBytes}) passed`);
