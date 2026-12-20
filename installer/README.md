@@ -1,8 +1,8 @@
 # Installer
 
 `install.js` is a single cross-platform Node.js CLI, no dependencies, that
-installs Ironclad's content and per-harness adapters. It runs identically
-on macOS and Windows via `node install.js`.
+installs Ironclad's content and per-harness adapters. It runs on macOS, Linux,
+and Windows via `node install.js`; PATH handling differs per platform.
 
 ## Running it
 
@@ -43,6 +43,9 @@ installer's recorded version and preserves locally changed files.
    the installer refreshes it.
    Longer backend and Pix/card guidance is copied too, but the routing
    instructions load those detail files only for matching tasks.
+   It also copies `content/templates/` to `~/.ironclad/templates/`, including
+   the ready-to-copy financial telemetry module, native canary test, config,
+   and executable gate under `templates/node/`.
 3. **Claude Code**: creates `~/.claude/skills/ironclad/`, writes
    `SKILL.md` from the adapter template, and copies every `content/*.md`
    file into that same folder.
@@ -76,11 +79,24 @@ installer's recorded version and preserves locally changed files.
    `%LOCALAPPDATA%` location and reports whether its bin directory is on
    the current `PATH`; add it through Environment Variables and open a new
    terminal. It does not use `setx`.
-8. Running `ironclad init` in a project creates or updates `CLAUDE.md`,
-   `AGENTS.md`, and `.github/muse-instructions.md`, with the source version
-   and content SHA-256. It also copies the canonical Markdown rules into
-   `.ironclad/ironclad-content/`, so the project instructions work without
-   the user's home-directory installation.
+8. Running `ironclad init` previews exact paths and inline bytes, asks for
+   consent, then creates or updates identical hashed rules in `CLAUDE.md`,
+   `AGENTS.md`, and `.github/muse-instructions.md`. It copies canonical rules
+   into `.ironclad/ironclad-content/`. Before copying telemetry, init scans
+   source and imports for an existing project pattern. If found, it follows
+   that pattern. If absent, it asks once to adopt the project template and
+   gate or continue without them; the choice is stored in
+   `.ironclad/telemetry-choice.json`. Adopted files are placed under
+   `telemetry/`, and the gate command is
+   `node ./telemetry/verify-telemetry.cjs telemetry/ironclad-telemetry.config.json`.
+   Edit the saved `choice` to `adopt` or `skip` and rerun init to change it.
+   `ironclad deinit` removes managed instruction blocks and choice state, then
+   removes unchanged copied rules, example, and telemetry files. Locally
+   modified files and project-owned configuration are preserved with a notice. Non-interactive deinit requires `--yes`.
+   In a terminal, init previews the paths and asks whether to proceed. Without
+   a terminal, pass `--yes`; for a project without telemetry, also pass
+   `--telemetry=adopt` or `--telemetry=skip`. Missing confirmation exits before
+   any project files are created.
 
 ## Release verification and update rollback
 
@@ -117,8 +133,8 @@ operation rolls back from that journal; if the process stops unexpectedly,
 the next explicitly confirmed install recovers the interrupted transaction
 before proceeding. The journal is removed after success.
 
-The whole run is idempotent: running it again updates an existing install
-in place instead of duplicating content. A local manifest at
+The whole run is designed to be idempotent: running it again updates an
+existing install in place instead of duplicating content. A local manifest at
 `~/.ironclad/install-state.json` records original contents and installed hashes so
 the current installer can safely restore files it captured. It may contain copies
 of pre-existing instruction files and is written with mode `0600`. Backups are

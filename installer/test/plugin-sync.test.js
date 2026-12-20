@@ -23,9 +23,14 @@ const { PLUGIN_NAME, PLUGIN_DISPLAY_NAME } = require(path.join(REPO_ROOT, 'scrip
 
 function readDirFlat(dir) {
   const out = {};
-  for (const name of fs.readdirSync(dir)) {
-    out[name] = readText(path.join(dir, name));
-  }
+  const walk = (current, prefix = '') => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const relative = path.join(prefix, entry.name).split(path.sep).join('/');
+      if (entry.isDirectory()) walk(path.join(current, entry.name), relative);
+      else if (entry.isFile()) out[relative] = readText(path.join(current, entry.name));
+    }
+  };
+  walk(dir);
   return out;
 }
 

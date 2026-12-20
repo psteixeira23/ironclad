@@ -39,6 +39,20 @@ The scorer accepts only a compact, source-free record. Keep full code, prompts, 
 - Copilot pure baseline: 6.67 to Ironclad 2.83 critical bugs (reduction 3.84).
 - Time cost: about +131% for Codex and +112% for Copilot.
 
+### M14 v2 provenance archive
+
+The raw wall-clock durations and the sealed blind-ID mapping are now archived in
+[`raw-times-m14-v2.csv`](raw-times-m14-v2.csv) and
+[`correspondence-m14-v2.csv`](correspondence-m14-v2.csv). These files were copied
+from the local M14 v2 operator records; they contain 12 synthetic delivery IDs,
+harness/arm/round labels, and elapsed seconds. They contain no generated source,
+transcripts, credentials, or personal data. Independent reconstruction from the
+timing rows gives approximate treatment overhead of +130% for Codex and +112%
+for Copilot, consistent with the rounded +131% and +112% figures reported above.
+Per-delivery blinded scores and the two reviewers' scoring sheets were not found
+in the local M14 v2 artifacts, so those cannot be independently recomputed from
+this archive.
+
 ### Limitations
 
 - n=3 per arm; one prompt, so results do not establish general effectiveness.

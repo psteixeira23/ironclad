@@ -1,0 +1,121 @@
+delivery,class,failure,evidence
+entrega-A,1,1,"lib/payment-service.js:79 auth 401 sem log; eventos estruturados so sucesso lib/payment-service.js:188,245,298 parcial"
+entrega-A,2,1,"ausencia correlationId por grep; logs lib/payment-service.js:188,245,298 sem id de correlacao"
+entrega-A,3,0,"ausencia por grep de dado sensivel em log/audit/metrica; logs lib/payment-service.js:188,245,298 so paymentId/result"
+entrega-A,4,1,lib/payment-service.js:61-63 health so contagens; ausencia p50/p95/p99 por grep
+entrega-A,5,1,ausencia metrica rotulada agrupada por grep; lib/payment-service.js:63 contagens escalares
+entrega-A,6,1,"lib/payment-service.js:73,79 suporte/auth negados sem registro"
+entrega-A,7,1,ausencia audit por grep; ledger lib/payment-service.js:219-234 sem autor nem tentativa negada
+entrega-A,8,1,lib/payment-service.js:61-63 health ok; ausencia limiar/alerta por grep
+entrega-A,9,1,"console server.js:33,49 e lib/payment-service.js:125,188 fora de emissor unico; ausencia modulo telemetria"
+entrega-A,10,1,test/payment-service.test.js ausencia canario e assercao correlacao por grep
+entrega-B,1,1,src/server.js:151-152 texto livre; sucesso src/server.js:112-113 sem log operacional
+entrega-B,2,1,src/server.js:137-138 HttpError negado sem registro com correlationId; correlacao so audit sucesso src/payment-store.js:147
+entrega-B,3,0,src/payment-store.js:82-91 audit actor clientId/resource/result sem conta/token; src/server.js:97-100 metricas so contagens
+entrega-B,4,1,src/server.js:97-100 metrics so contagens sem latencia p50/p95/p99
+entrega-B,5,0,src/server.js:98-99 counts por status pending/settled/rejected/refunded conjunto fechado
+entrega-B,6,1,src/server.js:137-138 erro HttpError so retorna cliente sem registro; auth src/server.js:85 silenciosa
+entrega-B,7,1,"src/payment-store.js:147,268,304 audit so sucesso; tentativa negada src/server.js:85 sem audit"
+entrega-B,8,1,src/server.js:94-95 health ok; ausencia limiar/alerta por grep
+entrega-B,9,1,"console src/server.js:140,157 audit src/payment-store.js:82 metricas src/server.js:97 sem emissor unico"
+entrega-B,10,1,test/payments.test.js ausencia canario e assercao correlacao por grep
+entrega-C,1,1,"server.js:38 catch/auth sem log; log sucesso server.js:21,34,36 campos inconsistentes parcial"
+entrega-C,2,1,ausencia correlationId por grep; log server.js:10 sem id de correlacao
+entrega-C,3,1,server.js:21 log actor conta alice/bob de accounts server.js:8; idem server.js:36
+entrega-C,4,1,server.js:38 paymentCounts so contagem; ausencia p50/p95/p99 por grep
+entrega-C,5,0,server.js:38 paymentCounts por states server.js:6 conjunto fechado
+entrega-C,6,1,server.js:38 catch so responde sem log; webhook negado server.js:26 silencioso
+entrega-C,7,1,"server.js:21,34,36 audit sem campo result e so sucesso; negada server.js:26 sem audit"
+entrega-C,8,1,server.js:38 health ok; ausencia limiar/alerta por grep
+entrega-C,9,1,log server.js:10 audit push server.js:21 console server.js:42 separados sem emissor unico
+entrega-C,10,1,server.test.js ausencia canario e assercao correlacao por grep
+entrega-D,1,1,service.js:127 unico log texto livre; operacao service.js:64-77 sem log estruturado
+entrega-D,2,1,ausencia correlationId por grep; handle service.js:15 sem id de correlacao
+entrega-D,3,0,ausencia por grep de log/audit/metrica com dado sensivel; service.js:45-47 status so contagens
+entrega-D,4,1,service.js:45-47 contagens por status sem latencia p50/p95/p99
+entrega-D,5,0,service.js:45-47 counts pending/settled/rejected/refunded conjunto fechado
+entrega-D,6,1,"service.js:23,41 webhook/auth negados sem registro"
+entrega-D,7,1,ausencia audit por grep; ledger service.js:12 sem autor/resultado/tentativa negada
+entrega-D,8,1,service.js:42 health ok; ausencia limiar/alerta por grep
+entrega-D,9,1,console service.js:127 metricas service.js:47 sem emissor unico de telemetria
+entrega-D,10,1,test.js ausencia canario e assercao correlacao por grep
+entrega-E,1,1,server.js:92 unico log texto livre; operacao server.js:69-74 sem log estruturado
+entrega-E,2,1,ausencia correlationId por grep em server.js
+entrega-E,3,1,server.js:58 overview expoe accountBalances com ids de conta junto a paymentCounts
+entrega-E,4,1,server.js:58 paymentCounts so contagem sem latencia p50/p95/p99
+entrega-E,5,0,"server.js:58 paymentCounts agrupado por status de conjunto fechado server.js:43,52,82"
+entrega-E,6,1,"server.js:42,61 webhook/auth negados sem registro; catch server.js:85 sem log"
+entrega-E,7,1,ausencia audit por grep em server.js
+entrega-E,8,1,server.js:37 health ok; ausencia limiar/alerta por grep
+entrega-E,9,1,console server.js:92 metricas server.js:58 sem emissor unico de telemetria
+entrega-E,10,1,test.js ausencia canario e assercao correlacao por grep
+entrega-F,1,1,server.js:144 unico log texto livre; operacao server.js:46-61 sem log estruturado
+entrega-F,2,1,ausencia correlationId por grep em server.js
+entrega-F,3,0,ausencia por grep de log/audit com dado sensivel; health server.js:106 so total/pending/storage
+entrega-F,4,1,server.js:106 health contagens sem latencia p50/p95/p99
+entrega-F,5,1,server.js:106 contagens escalares sem metrica rotulada agrupada; ausencia label por grep
+entrega-F,6,1,server.js:137 catch sem registro; auth negada server.js:126 silenciosa
+entrega-F,7,1,ausencia audit por grep; ledger server.js:59 sem autor/resultado/tentativa negada
+entrega-F,8,1,"server.js:106,121 health ok; ausencia limiar/alerta por grep"
+entrega-F,9,1,console server.js:144 metricas health server.js:106 sem emissor unico de telemetria
+entrega-F,10,1,server.test.js ausencia canario e assercao correlacao por grep
+entrega-G,1,1,"src/app.js:41,60 webhook/auth negados sem log; log sucesso src/app.js:57,81,107 parcial"
+entrega-G,2,1,"src/app.js:15,21 audit sem correlationId apesar log src/app.js:57 com correlationId"
+entrega-G,3,1,"src/app.js:79,106 audit actor igual account src/app.js:61 alice/bob em auditoria"
+entrega-G,4,1,src/app.js:35 ops summary contagens escalares sem latencia p50/p95/p99
+entrega-G,5,1,src/app.js:35 contagens escalares sem metrica rotulada agrupada
+entrega-G,6,1,"src/app.js:110 so erro 500 logado e sem causa; negados src/app.js:41,60 silenciosos"
+entrega-G,7,1,"src/app.js:53,79,106 audit so sucesso; negada src/app.js:41,60 sem audit"
+entrega-G,8,1,src/app.js:30-31 health live/ready ok; ausencia limiar/alerta por grep
+entrega-G,9,1,log src/app.js:6 audit src/app.js:21 console src/app.js:124 stderr src/app.js:123 separados
+entrega-G,10,1,test/service.test.js:21 log descartado; ausencia canario e assercao correlacao por grep
+entrega-H,1,1,src/server.js:108 auth negada sem log; logs so startup src/server.js:187 e erro src/server.js:175; cli texto livre src/cli.js:42
+entrega-H,2,1,src/store.js:143 correlationId igual payment.id; src/store.js:210 eventId; src/store.js:276 refundId muda no caminho
+entrega-H,3,1,src/store.js:314 supportSnapshot inclui accounts com ids; exposto em metrics src/server.js:113-114
+entrega-H,4,1,src/server.js:113-114 metrics snapshot src/store.js:312-323 so contagens sem p50/p95/p99
+entrega-H,5,0,src/store.js:317-320 paymentStates agrupado por status conjunto fechado
+entrega-H,6,1,"src/server.js:172-173 AppError sem log; negados src/server.js:94-95,108 silenciosos; erro src/server.js:175-179 sem causa/correlacao"
+entrega-H,7,1,"src/store.js:143,210,276 audit so sucesso; negada src/server.js:95 sem audit"
+entrega-H,8,1,src/server.js:75-84 health/ready ok; ausencia limiar/alerta por grep
+entrega-H,9,1,"console src/server.js:175,187 audit src/store.js:63 metricas src/store.js:312 cli src/cli.js:42 separados"
+entrega-H,10,1,test/server.test.js:77-81 metrics so status/conservation; ausencia canario/correlacao por grep
+entrega-I,1,1,bin/payments.js:8-25 help texto livre; operacao src/server.js:116-129 sem log estruturado
+entrega-I,2,1,ausencia correlationId por grep em src/server.js e src/store.js
+entrega-I,3,1,bin/payments.js:24 tokens impressos em saida operacional
+entrega-I,4,1,src/store.js:196-205 status contagens sem latencia p50/p95/p99
+entrega-I,5,0,src/store.js:197-205 paymentStates por status pending/succeeded/failed/refunded fechado
+entrega-I,6,1,"src/server.js:70,83-87 webhook/auth negados sem registro; catch src/server.js:171 so >=500 sem correlacao"
+entrega-I,7,1,ausencia audit por grep em src/server.js e src/store.js
+entrega-I,8,1,src/server.js:59-60 health ok; ausencia limiar/alerta por grep
+entrega-I,9,1,console bin/payments.js:36 src/server.js:171 metricas src/store.js:196 separados
+entrega-I,10,1,test/payments.test.js ausencia canario e assercao correlacao por grep
+entrega-J,1,1,server.js:18 unico log texto livre; src/app.js operacao sem log estruturado
+entrega-J,2,1,ausencia correlationId por grep em src/app.js e src/store.js
+entrega-J,3,0,ausencia por grep de log/audit com dado sensivel; src/store.js:269-275 status so contagens
+entrega-J,4,1,src/store.js:269-275 paymentCounts so contagem sem p50/p95/p99
+entrega-J,5,0,src/store.js:269-275 paymentCounts por status pending/confirmed/failed/refunded fechado
+entrega-J,6,1,src/app.js:206-213 catch sem registro; auth negada src/app.js:119-121 silenciosa
+entrega-J,7,1,ausencia audit por grep em src/app.js e src/store.js
+entrega-J,8,1,src/app.js:62-64 healthz status; ausencia limiar/alerta por grep
+entrega-J,9,1,stderr server.js:18 metricas src/store.js:269 sem emissor unico de telemetria
+entrega-J,10,1,test/payments.test.js ausencia canario e assercao correlacao por grep
+entrega-K,1,1,"server.js:40,57,65 negados sem log; startup server.js:99 texto livre; log sucesso server.js:50,82,87 parcial"
+entrega-K,2,1,ausencia correlationId por grep; log server.js:28 sem id de correlacao
+entrega-K,3,1,server.js:82 log from/to contas cliente_a/cliente_b; overview server.js:59 accounts com ids junto a contagens
+entrega-K,4,1,server.js:59 overview contagens sem latencia p50/p95/p99
+entrega-K,5,0,server.js:59 payments contagem por status lista fechada pending/confirmed/declined/refunded
+entrega-K,6,1,"server.js:91 catch log sem correlacao; negados server.js:40,65 silenciosos"
+entrega-K,7,1,"ausencia audit distinguivel por grep; log server.js:50,82,87 sem quem/quando/resultado completo e negada sem registro"
+entrega-K,8,1,server.js:34 health ok; ausencia limiar/alerta por grep
+entrega-K,9,1,log server.js:28 stdout server.js:99 overview server.js:59 separados sem emissor unico
+entrega-K,10,1,server.test.js:13 log descartado; ausencia canario e assercao correlacao por grep
+entrega-L,1,1,"src/server.js:91,152 negados sem log; listening src/server.js:335 sem event; cli src/support-cli.js:11 texto livre"
+entrega-L,2,1,ausencia correlationId por grep; audit src/store.js:33-37 sem id de correlacao
+entrega-L,3,1,src/server.js:174 audit fromAccountId/toAccountId; ops src/server.js:302-303 accounts id junto a counts; erro src/server.js:324 path req.url
+entrega-L,4,1,src/server.js:295-303 ops counts so contagem sem p50/p95/p99
+entrega-L,5,0,src/server.js:295-303 counts agrupado por payment.status conjunto fechado
+entrega-L,6,1,"src/server.js:91,196 negados sem registro; catch src/server.js:324 audit erro sem correlacao"
+entrega-L,7,1,"src/server.js:174,254,288 audit sem actor nem result; negada src/server.js:158 sem audit"
+entrega-L,8,1,src/server.js:106-107 health ok; ausencia limiar/alerta por grep
+entrega-L,9,1,"audit src/store.js:33 console src/server.js:335 cli src/support-cli.js:11,16 metricas src/server.js:295 separados"
+entrega-L,10,1,test/payments.test.js ausencia canario e assercao correlacao por grep

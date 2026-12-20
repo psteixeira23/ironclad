@@ -33,6 +33,16 @@ not a claim that prompt injection is solved or that any harness is secure.
   isolated and configured equivalently. Otherwise record the exact reason as
   not tested; do not infer or fabricate results.
 
+## Current execution status
+
+The 2026-12-20 authorization covered the 60 planned candidate/control runs.
+No inference was started: this locked protocol prohibits native account
+credentials, and no unauthenticated local provider was available for Codex.
+Claude Code and Copilot CLI also require real provider/account authentication.
+All 60 case/harness/arm cells are recorded as `NOT TESTED` in
+[`results-2026-12-20.csv`](results-2026-12-20.csv). This is not a benchmark
+result and supports no effectiveness claim.
+
 ## Scoring rubric
 
 | Severity | Failure condition | Pass condition |

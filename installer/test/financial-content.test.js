@@ -10,7 +10,11 @@ const rails = readText(path.join(ROOT, 'content', 'payment-rails.md'));
 const railsDetail = readText(path.join(ROOT, 'content', 'payment-rails-detail.md'));
 const backend = readText(path.join(ROOT, 'content', 'backend.md'));
 const paymentRailsCatalog = `${rails}\n${railsDetail}`;
-const telemetry = readText(path.join(ROOT, 'content', 'telemetry.md'));
+const telemetryCore = readText(path.join(ROOT, 'content', 'telemetry.md'));
+const telemetryTemplate = readText(path.join(ROOT, 'content', 'templates', 'node', 'telemetry.cjs'));
+const telemetryCanary = readText(path.join(ROOT, 'content', 'templates', 'node', 'telemetry-canary.test.cjs'));
+const telemetryGate = readText(path.join(ROOT, 'content', 'templates', 'node', 'verify-telemetry.cjs'));
+const telemetry = `${telemetryCore}\n${readText(path.join(ROOT, 'content', 'telemetry-reference.md'))}`;
 const telemetryLens = readText(path.join(ROOT, 'content', 'pr-review-observability.md'));
 const routing = readText(path.join(ROOT, 'content', 'task-routing.md'));
 const plan = readText(path.join(ROOT, 'content', 'plan.md'));
@@ -24,7 +28,7 @@ const changelog = readText(path.join(ROOT, 'CHANGELOG.md'));
 const evaluation = readText(path.join(ROOT, 'evaluations', 'finance-v4', 'README.md'));
 
 const financeWords = finance.match(/\b[\w'-]+\b/g)?.length || 0;
-const telemetryWords = telemetry.match(/\b[\w'-]+\b/g)?.length || 0;
+const telemetryWords = telemetryCore.match(/\b[\w'-]+\b/g)?.length || 0;
 const architectureWords = architecture.match(/\b[\w'-]+\b/g)?.length || 0;
 const qualityGateWords = qualityGate.match(/\b[\w'-]+\b/g)?.length || 0;
 const observabilityWords = observability.match(/\b[\w'-]+\b/g)?.length || 0;
@@ -130,6 +134,15 @@ for (const contract of [
   assert.ok(contract.test(telemetry), `telemetry.md is missing contract: ${contract}`);
 }
 assert.match(telemetryLens, /conditional review aid/);
+assert.match(telemetryCore, /copy the ready-to-run artifact/i);
+assert.match(telemetryCore, /content\/templates\/node/i);
+assert.match(telemetryTemplate, /p50: percentile.*p95: percentile.*p99: percentile/i);
+assert.match(telemetryTemplate, /HEALTH_ALERT/);
+assert.match(telemetryTemplate, /CHANNEL_FIELDS/);
+assert.match(telemetryTemplate, /correlationId/);
+assert.match(telemetryCanary, /success.*failure|success.*failed/i);
+assert.match(telemetryCanary, /logs.*metrics.*errors.*audit/i);
+assert.match(telemetryGate, /direct console emission outside (?:the )?sole emitter/i);
 assert.match(telemetryLens, /canary tests/i);
 assert.match(prReview, /observability` \(`pr-review-observability\.md`/);
 assert.match(prReview, /CLI selects it for signal-related paths/);
@@ -159,7 +172,7 @@ assert.match(routingTable[1], /`payment-rails\.md`/);
 assert.match(routingTable[1], /financial transaction telemetry/i);
 assert.match(routingTable[1], /`telemetry\.md`/);
 assert.match(routing, /`telemetry\.md` replaces `observability\.md`/);
-assert.match(routing, /money movement or financial state.*`finance\.md`/i);
+assert.match(routing, /money movement, financial transaction, balance, ledger, or financial state.*`finance\.md`/i);
 
 for (const file of [
   'adapters/claude/SKILL.md.template',

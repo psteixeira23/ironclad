@@ -17,6 +17,68 @@ const { spawnSync } = require('child_process');
 const IRONCLAD_START = '<!-- IRONCLAD START -->';
 const IRONCLAD_END = '<!-- IRONCLAD END -->';
 
+const INLINE_RULES = [
+  'Prevent financial bugs by class: validate/authorize server-side; use integer minor units and anchored dates; bind idempotency to operation and payload.',
+  'Make balance writes atomic under concurrency; define retries and duplicate behavior.',
+  'Detect telemetry in project code/imports before copying; follow existing patterns and suggest concrete gaps without blocking.',
+  'If none exists, ask once to adopt the Ironclad template+gate or skip; save the choice in `.ironclad/telemetry-choice.json`.',
+  'If adopted, use the template, run `node ./telemetry/verify-telemetry.cjs telemetry/ironclad-telemetry.config.json`, and include its output before completion.',
+  'Use one emitter; preserve one correlation ID end to end; expose p50/p95/p99 with closed enum labels.',
+  'Evaluate a numeric health threshold, window, and action; log operational errors with safe context and correlation.',
+  'Audit actor/action/time/result separately; never log sensitive data in any output.',
+  'Run synthetic canaries through success and failure in the native test runner.',
+  'If telemetry exists or adoption is declined, do not copy templates/gates; report file-and-line suggestions without blocking.',
+].join('\n');
+
+function telemetryDetection(targetDir) {
+  const sourceRoots = ['src', 'lib', 'app', 'server', 'services', 'packages'];
+  const files = [];
+  for (const relative of sourceRoots) {
+    const root = path.join(targetDir, relative);
+    if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) continue;
+    const visit = (dir, depth = 0) => {
+      if (depth > 5) return;
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+        const file = path.join(dir, entry.name);
+        if (entry.isDirectory()) visit(file, depth + 1);
+        else if (entry.isFile() && /\.(?:[cm]?[jt]s|py|go|java|rb)$/.test(entry.name)) files.push(file);
+      }
+    };
+    visit(root);
+  }
+  for (const entry of fs.readdirSync(targetDir, { withFileTypes: true })) {
+    if (entry.isFile() && /\.(?:[cm]?[jt]s|py|go|java|rb)$/.test(entry.name)) files.push(path.join(targetDir, entry.name));
+  }
+  const evidence = files.filter((file) => {
+    const text = fs.readFileSync(file, 'utf8');
+    return /(?:\b(?:logger|logging|telemetry|metrics|tracer|tracing)\b|\b(?:pino|winston|bunyan|prom-client|opentelemetry)\b)/i.test(text);
+  });
+  return { found: evidence.length > 0, evidence: evidence.map((f) => path.relative(targetDir, f)) };
+}
+
+function promptLine(question) {
+  process.stdout.write(question);
+  const bytes = Buffer.alloc(4096);
+  try {
+    const size = fs.readSync(0, bytes, 0, bytes.length, null);
+    const answer = size > 0 ? bytes.subarray(0, size).toString('utf8').split(/\r?\n/, 1)[0].trim() : '';
+    process.stdout.write('\n');
+    return answer;
+  } catch (err) {
+    if (err.code === 'EAGAIN') return '';
+    throw err;
+  }
+}
+
+function confirmMutation(assumeYes, action) {
+  if (assumeYes) return true;
+  if (!process.stdin.isTTY) {
+    throw new Error(`Cannot ${action} without an interactive terminal. Re-run with --yes to confirm the displayed project changes.`);
+  }
+  return promptLine('Proceed with these project changes? [y/N] ').toLowerCase() === 'y';
+}
+
 function countOccurrences(haystack, needle) {
   let count = 0;
   let idx = haystack.indexOf(needle);
@@ -58,6 +120,20 @@ function renderDemarcatedBlock(existing, blockContent, filePath) {
   return updated;
 }
 
+function removeDemarcatedBlock(existing, filePath) {
+  const startCount = countOccurrences(existing, IRONCLAD_START);
+  const endCount = countOccurrences(existing, IRONCLAD_END);
+  if (startCount === 0 && endCount === 0) return existing;
+  const startIdx = existing.indexOf(IRONCLAD_START);
+  const endIdx = existing.indexOf(IRONCLAD_END);
+  if (startCount !== 1 || endCount !== 1 || endIdx < startIdx) {
+    throw new Error(`${filePath} has malformed Ironclad markers; refusing to remove content.`);
+  }
+  const before = existing.slice(0, startIdx);
+  const after = existing.slice(endIdx + IRONCLAD_END.length);
+  return before + after;
+}
+
 function upsertDemarcatedBlock(filePath, blockContent) {
   const existing = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : '';
   const updated = renderDemarcatedBlock(existing, blockContent, filePath);
@@ -81,6 +157,22 @@ function resolveContentSource() {
     }
   }
   throw new Error('Canonical Ironclad content was not found. Run the installer or use a repository checkout.');
+}
+
+function resolveTelemetryTemplateSource(contentDir) {
+  const candidates = [
+    path.join(contentDir, 'templates', 'node'),
+    path.join(path.dirname(contentDir), 'templates', 'node'),
+  ];
+  const required = ['telemetry.cjs', 'telemetry-canary.test.cjs', 'verify-telemetry.cjs', 'ironclad-telemetry.config.json', 'README.md'];
+  for (const candidate of candidates) {
+    if (!fs.existsSync(candidate) || !fs.lstatSync(candidate).isDirectory()) continue;
+    if (required.every((name) => {
+      const filePath = path.join(candidate, name);
+      return fs.existsSync(filePath) && fs.lstatSync(filePath).isFile();
+    })) return candidate;
+  }
+  throw new Error('Node telemetry template was not found beside canonical content. No project files were changed.');
 }
 
 function listContentFiles(contentDir) {
@@ -147,6 +239,26 @@ function assertSafeFile(filePath) {
   }
 }
 
+function validateProjectState(state, canonicalNames = null) {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) throw new Error('Project telemetry choice must be a JSON object.');
+  if (!['adopt', 'skip', 'existing'].includes(state.choice)) throw new Error('Project telemetry choice must be adopt, skip, or existing.');
+  for (const [label, hashes, allowed] of [
+    ['templateHashes', state.templateHashes, new Set(['telemetry.cjs', 'telemetry-canary.test.cjs', 'verify-telemetry.cjs', 'ironclad-telemetry.config.json', 'README.md'])],
+    ['canonicalHashes', state.canonicalHashes, canonicalNames],
+  ]) {
+    if (hashes === undefined) continue;
+    if (!hashes || typeof hashes !== 'object' || Array.isArray(hashes)) throw new Error(`Project ${label} must be an object.`);
+    for (const [name, hash] of Object.entries(hashes)) {
+      if (path.basename(name) !== name || (allowed && !allowed.has(name)) || !/^[a-f0-9]{64}$/i.test(hash)) {
+        throw new Error(`Project ${label} contains an invalid entry: ${name}.`);
+      }
+    }
+  }
+  if (state.codeownersHash !== undefined && !/^[a-f0-9]{64}$/i.test(state.codeownersHash)) {
+    throw new Error('Project codeownersHash must be a SHA-256 digest.');
+  }
+}
+
 function copyProjectContent(sourceDir, targetDir, files) {
   const ironcladDir = path.join(targetDir, '.ironclad');
   const contentDir = path.join(ironcladDir, 'ironclad-content');
@@ -169,6 +281,8 @@ function copyProjectContent(sourceDir, targetDir, files) {
 // doesn't recognize.
 function parseInitArgs(args) {
   let pathValue = null;
+  let assumeYes = false;
+  let telemetryChoice = null;
   let i = 0;
   while (i < args.length) {
     const arg = args[i];
@@ -179,6 +293,18 @@ function parseInitArgs(args) {
       }
       pathValue = value;
       i += 2;
+    } else if (arg === '--yes') {
+      assumeYes = true;
+      i += 1;
+    } else if (arg === '--telemetry') {
+      const value = args[i + 1];
+      if (!['adopt', 'skip'].includes(value)) return { error: '--telemetry requires adopt or skip.' };
+      telemetryChoice = value;
+      i += 2;
+    } else if (arg.startsWith('--telemetry=')) {
+      telemetryChoice = arg.slice('--telemetry='.length);
+      if (!['adopt', 'skip'].includes(telemetryChoice)) return { error: '--telemetry requires adopt or skip.' };
+      i += 1;
     } else if (arg.startsWith('--path=')) {
       pathValue = arg.slice('--path='.length);
       if (!pathValue) {
@@ -199,7 +325,8 @@ function parseInitArgs(args) {
       return { error: `--path is not a directory: ${targetDir}` };
     }
   }
-  return { targetDir };
+  if (!process.stdin.isTTY && !assumeYes) return { error: 'Non-interactive init requires explicit confirmation: pass --yes. No files were changed.' };
+  return { targetDir, assumeYes, telemetryChoice };
 }
 
 function runInit(args) {
@@ -225,6 +352,7 @@ function runInit(args) {
     const files = listContentFiles(sourceDir);
     const version = readContentVersion(sourceDir);
     const contentHash = hashContent(sourceDir, files);
+    const inlineHash = crypto.createHash('sha256').update(INLINE_RULES).digest('hex');
     const instructionsPath = '.ironclad/ironclad-content';
     const block = [
       IRONCLAD_START,
@@ -233,10 +361,11 @@ function runInit(args) {
       '',
       `Ironclad version: ${version}`,
       `Content SHA-256: ${contentHash}`,
+      `Inline rules SHA-256: ${inlineHash}`,
       '',
-      `Canonical rules are bundled in \`${instructionsPath}/\` with this project.`,
-      `Before non-trivial work, read \`${instructionsPath}/floor.md\` and`,
-      `\`${instructionsPath}/task-routing.md\`, then every selected rule in the same turn.`,
+      INLINE_RULES,
+      '',
+      `Canonical detail: \`${instructionsPath}/floor.md\`, \`${instructionsPath}/task-routing.md\`; load selected rules.`,
       '',
       IRONCLAD_END,
     ].join('\n');
@@ -251,13 +380,110 @@ function runInit(args) {
       return { filePath, text: renderDemarcatedBlock(existing, block, filePath) };
     });
 
+    const detection = telemetryDetection(targetDir);
+    const choicePath = path.join(targetDir, '.ironclad', 'telemetry-choice.json');
+    assertSafeFile(choicePath);
+    const choiceState = fs.existsSync(choicePath) ? JSON.parse(fs.readFileSync(choicePath, 'utf8')) : null;
+    if (choiceState) validateProjectState(choiceState, new Set([...files, 'VERSION']));
+    let choice = choiceState?.choice || null;
+    if (detection.found) choice = 'existing';
+    else if (choice === 'existing' && choiceState?.askedAtInit === false) choice = null;
+    const templateFiles = ['telemetry.cjs', 'telemetry-canary.test.cjs', 'verify-telemetry.cjs', 'ironclad-telemetry.config.json', 'README.md'];
+    const templateDir = path.join(targetDir, 'telemetry');
+    assertSafeDirectory(templateDir);
+    const telemetryRemovals = [];
+    const destinations = [
+      ...updates.map((item) => path.relative(targetDir, item.filePath)),
+      ...files.map((name) => path.join('.ironclad', 'ironclad-content', name)),
+      path.join('.ironclad', 'ironclad-content', 'VERSION'),
+      path.relative(targetDir, choicePath),
+    ];
+    const codeownersExample = path.join(targetDir, '.github', 'CODEOWNERS.ironclad.example');
+    assertSafeFile(codeownersExample);
+    if (!fs.existsSync(codeownersExample)) destinations.push(path.relative(targetDir, codeownersExample));
+    if (!detection.found && !choice && parsed.telemetryChoice) choice = parsed.telemetryChoice;
+    if (!detection.found && !choice && process.stdin.isTTY) {
+      console.log(`Project telemetry detected: none. Files to write: ${destinations.join(', ')}. Inline block: ${Buffer.byteLength(block, 'utf8')} bytes per instruction file.`);
+      const answer = promptLine('Adopt the Ironclad telemetry template and delivery gate (copies 5 files and blocks completion until green), or continue without them (no template or gate)? [adopt/skip] ');
+      choice = answer.toLowerCase() === 'adopt' ? 'adopt' : 'skip';
+    }
+    if (!detection.found && !choice) throw new Error('Telemetry choice is required for non-interactive init. Pass --telemetry=adopt or --telemetry=skip. No files were changed.');
+    const adopt = choice === 'adopt';
+    if (!detection.found && choice !== 'existing') destinations.push('.ironclad/telemetry-choice.json');
+    if (adopt) destinations.push(...templateFiles.map((name) => `telemetry/${name}`));
+    if (adopt) {
+      for (const name of templateFiles) assertSafeFile(path.join(templateDir, name));
+      const conflicts = templateFiles.filter((name) => fs.existsSync(path.join(templateDir, name)) && !choiceState?.templateHashes?.[name]);
+      if (conflicts.length) throw new Error(`Telemetry adoption would overwrite existing project files: ${conflicts.join(', ')}`);
+    }
+    const templateSource = adopt ? resolveTelemetryTemplateSource(sourceDir) : null;
+    if (choice === 'skip' && choiceState?.templateHashes) {
+      for (const [name, hash] of Object.entries(choiceState.templateHashes)) {
+        const target = path.join(templateDir, name);
+        if (!fs.existsSync(target)) continue;
+        const current = crypto.createHash('sha256').update(fs.readFileSync(target)).digest('hex');
+        if (current === hash) telemetryRemovals.push(target);
+        else console.log(`Preserving locally modified template while declining adoption: ${path.relative(targetDir, target)}`);
+      }
+      destinations.push(...telemetryRemovals.map((file) => `remove ${path.relative(targetDir, file)}`));
+    }
+    console.log(`Init will write: ${destinations.join(', ')}.`);
+    console.log(`Inline block size: ${Buffer.byteLength(block, 'utf8')} bytes in each of the three instruction files.`);
+    if (adopt) console.log(`Template files to copy: ${templateFiles.join(', ')}.`);
+    if (!confirmMutation(parsed.assumeYes, 'initialize')) {
+      console.log('Init cancelled without changes.');
+      return;
+    }
+
     const contentTarget = copyProjectContent(sourceDir, targetDir, files);
     for (const { filePath, text } of updates) {
       fs.mkdirSync(path.dirname(filePath), { recursive: true });
       fs.writeFileSync(filePath, text, 'utf8');
     }
-    const codeownersExample = path.join(targetDir, '.github', 'CODEOWNERS.ironclad.example');
-    assertSafeFile(codeownersExample);
+    if (!fs.existsSync(choicePath)) {
+      fs.mkdirSync(path.dirname(choicePath), { recursive: true });
+      fs.writeFileSync(choicePath, JSON.stringify({ choice: detection.found ? 'existing' : choice, askedAtInit: !detection.found }, null, 2) + '\n', 'utf8');
+    }
+    if (adopt) {
+      fs.mkdirSync(templateDir, { recursive: true });
+      const hashes = { ...(choiceState?.templateHashes || {}) };
+      const locallyModified = new Set();
+      for (const name of templateFiles) {
+        const target = path.join(templateDir, name);
+        const priorHash = choiceState?.templateHashes?.[name];
+        const existingHash = fs.existsSync(target)
+          ? crypto.createHash('sha256').update(fs.readFileSync(target)).digest('hex')
+          : null;
+        if (existingHash && existingHash !== priorHash) {
+          console.log(`Preserving locally modified template during update: ${path.relative(targetDir, target)}`);
+          locallyModified.add(name);
+          continue;
+        }
+        fs.copyFileSync(path.join(templateSource, name), target);
+      }
+      const configPath = path.join(templateDir, 'ironclad-telemetry.config.json');
+      if (!locallyModified.has('ironclad-telemetry.config.json')) {
+        const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+        config.telemetryFile = 'telemetry/telemetry.cjs';
+        config.canaryTest = 'telemetry/telemetry-canary.test.cjs';
+        config.sourceRoots = ['src'];
+        fs.writeFileSync(configPath, JSON.stringify(config, null, 2) + '\n', 'utf8');
+      } else {
+        console.log('Preserving locally modified telemetry config.');
+      }
+      for (const name of templateFiles) {
+        if (!locallyModified.has(name)) hashes[name] = crypto.createHash('sha256').update(fs.readFileSync(path.join(templateDir, name))).digest('hex');
+      }
+      const saved = choiceState || {};
+      saved.templateHashes = hashes;
+      saved.choice = 'adopt';
+      saved.askedAtInit = true;
+      fs.writeFileSync(choicePath, JSON.stringify(saved, null, 2) + '\n', 'utf8');
+    } else if (!detection.found && choiceState) {
+      for (const filePath of telemetryRemovals) fs.rmSync(filePath);
+      choiceState.choice = choice;
+      fs.writeFileSync(choicePath, JSON.stringify(choiceState, null, 2) + '\n', 'utf8');
+    }
     if (!fs.existsSync(codeownersExample)) {
       fs.writeFileSync(codeownersExample, [
         '# Optional template: copy to CODEOWNERS and replace the placeholder with the team responsible for review.',
@@ -265,12 +491,88 @@ function runInit(args) {
         '',
       ].join('\n'), 'utf8');
     }
-    console.log(`Ironclad v${version} rules (${contentHash}) written to all three project instruction files.`);
+    const state = JSON.parse(fs.readFileSync(choicePath, 'utf8'));
+    state.canonicalHashes = Object.fromEntries([
+      ...files.map((name) => [name, crypto.createHash('sha256').update(fs.readFileSync(path.join(contentTarget, name))).digest('hex')]),
+      ['VERSION', crypto.createHash('sha256').update(fs.readFileSync(path.join(contentTarget, 'VERSION'))).digest('hex')],
+    ]);
+    state.codeownersHash = crypto.createHash('sha256').update(fs.readFileSync(codeownersExample)).digest('hex');
+    fs.writeFileSync(choicePath, JSON.stringify(state, null, 2) + '\n', 'utf8');
+    console.log(`Ironclad v${version} rules (${contentHash}) written to all three project instruction files; telemetry choice: ${detection.found ? 'existing project pattern' : choice}.`);
     console.log(`Canonical content copied to ${contentTarget}`);
   } catch (err) {
     console.error(`Error: ${err.message}`);
     process.exitCode = 1;
     return;
+  }
+}
+
+function runDeinit(args) {
+  let targetDir = process.cwd();
+  let assumeYes = false;
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === '--yes') assumeYes = true;
+    else if (args[i] === '--path' && args[i + 1]) { targetDir = path.resolve(args[i + 1]); i += 1; }
+    else {
+      console.error('Error: deinit accepts --path <directory> and --yes.');
+      process.exitCode = 1;
+      return;
+    }
+  }
+  if (!process.stdin.isTTY && !assumeYes) {
+    console.error('Error: non-interactive deinit requires --yes. No files were changed.');
+    process.exitCode = 1;
+    return;
+  }
+  const instructionFiles = ['CLAUDE.md', 'AGENTS.md', path.join('.github', 'muse-instructions.md')].map((p) => path.join(targetDir, p));
+  const choicePath = path.join(targetDir, '.ironclad', 'telemetry-choice.json');
+  let choice = null;
+  try {
+    assertSafeFile(choicePath);
+    if (fs.existsSync(choicePath)) choice = JSON.parse(fs.readFileSync(choicePath, 'utf8'));
+    if (choice) validateProjectState(choice);
+  } catch { console.error('Error: telemetry choice file is invalid; no files changed.'); process.exitCode = 1; return; }
+  const updates = [];
+  try {
+    for (const filePath of instructionFiles) {
+      if (fs.existsSync(filePath)) updates.push([filePath, removeDemarcatedBlock(fs.readFileSync(filePath, 'utf8'), filePath)]);
+    }
+  } catch (err) { console.error(`Error: ${err.message}`); process.exitCode = 1; return; }
+  const removals = [];
+  try { assertSafeDirectory(path.join(targetDir, 'telemetry')); assertSafeDirectory(path.join(targetDir, '.ironclad')); assertSafeDirectory(path.join(targetDir, '.ironclad', 'ironclad-content')); }
+  catch (err) { console.error(`Error: ${err.message}`); process.exitCode = 1; return; }
+  for (const [name, hash] of Object.entries(choice?.templateHashes || {})) {
+    const target = path.join(targetDir, 'telemetry', name);
+    if (!fs.existsSync(target)) continue;
+    try { assertSafeFile(target); } catch (err) { console.error(`Error: ${err.message}`); process.exitCode = 1; return; }
+    const current = crypto.createHash('sha256').update(fs.readFileSync(target)).digest('hex');
+    if (current === hash) removals.push(target);
+    else console.log(`Preserving locally modified template: ${path.relative(targetDir, target)}`);
+  }
+  const canonicalDir = path.join(targetDir, '.ironclad', 'ironclad-content');
+  for (const [name, hash] of Object.entries(choice?.canonicalHashes || {})) {
+    const target = path.join(canonicalDir, name);
+    if (!fs.existsSync(target)) continue;
+    try { assertSafeFile(target); } catch (err) { console.error(`Error: ${err.message}`); process.exitCode = 1; return; }
+    const current = crypto.createHash('sha256').update(fs.readFileSync(target)).digest('hex');
+    if (current === hash) removals.push(target);
+    else console.log(`Preserving locally modified canonical file: ${path.relative(targetDir, target)}`);
+  }
+  const codeowners = path.join(targetDir, '.github', 'CODEOWNERS.ironclad.example');
+  if (choice?.codeownersHash && fs.existsSync(codeowners)) {
+    try { assertSafeFile(codeowners); } catch (err) { console.error(`Error: ${err.message}`); process.exitCode = 1; return; }
+    const current = crypto.createHash('sha256').update(fs.readFileSync(codeowners)).digest('hex');
+    if (current === choice.codeownersHash) removals.push(codeowners);
+    else console.log('Preserving locally modified CODEOWNERS example.');
+  }
+  console.log(`deinit will remove Ironclad blocks in ${updates.map(([file]) => path.relative(targetDir, file)).join(', ') || '(none)'}, choice state, and unchanged copied files: ${removals.map((file) => path.relative(targetDir, file)).join(', ') || '(none)'}.`);
+  if (!confirmMutation(assumeYes, 'remove project instructions')) { console.log('Deinit cancelled without changes.'); return; }
+  for (const [filePath, text] of updates) fs.writeFileSync(filePath, text, 'utf8');
+  for (const filePath of removals) fs.rmSync(filePath);
+  if (choicePath && fs.existsSync(choicePath)) fs.rmSync(choicePath);
+  for (const dir of [path.join(targetDir, 'telemetry'), canonicalDir, path.join(targetDir, '.ironclad')]) {
+    if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) continue;
+    if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
   }
 }
 
@@ -1282,6 +1584,11 @@ function main() {
     return;
   }
 
+  if (args[0] === 'deinit') {
+    runDeinit(args.slice(1));
+    return;
+  }
+
   if (args[0] === 'pr-review') {
     runPrReview(args.slice(1));
     return;
@@ -1300,7 +1607,8 @@ function main() {
   console.log(`Ironclad v${readVersion()}`);
   console.log('');
   console.log('Run `ironclad init` inside a project to generate versioned');
-  console.log('instructions for Claude Code, Codex, and Copilot.');
+  console.log('inline instructions for Claude Code, Codex, and Copilot.');
+  console.log('Run `ironclad deinit` to remove managed blocks and unchanged templates.');
   console.log('Use --path <dir> to target a different directory.');
   console.log('Engineering standards are otherwise used through the skill');
   console.log('installed for your harness (Claude Code: /ironclad, GitHub');
@@ -1314,4 +1622,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { IRONCLAD_START, IRONCLAD_END, upsertDemarcatedBlock };
+module.exports = { IRONCLAD_START, IRONCLAD_END, upsertDemarcatedBlock, removeDemarcatedBlock };

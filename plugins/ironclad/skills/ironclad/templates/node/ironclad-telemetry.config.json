@@ -1,0 +1,12 @@
+{
+  "telemetryFile": "telemetry.cjs",
+  "sourceRoots": ["src"],
+  "canaryTest": "telemetry-canary.test.cjs",
+  "healthAlert": {
+    "metric": "payment.error_ratio",
+    "above": 0.01,
+    "window": "5m",
+    "owner": "payments-on-call",
+    "action": "page on-call; follow payment-error runbook"
+  }
+}

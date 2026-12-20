@@ -18,7 +18,9 @@ A baseline of AI-use, language, security, and data-protection rules that
 loads for every task (`floor.md`), plus topic files that load when matched.
 Financial guidance covers integer cents, anchored recurrence, charge-state
 transitions, bound idempotency, webhook replay, and a closed telemetry
-catalog with canary checks ([`telemetry.md`](skills/ironclad/telemetry.md)).
+catalog. Its selectively loaded core includes a copyable Node standard-library
+histogram and a final canary/correlation gate
+([`telemetry.md`](skills/ironclad/telemetry.md)).
 Longer backend and Pix/card catalogs load only by reference when relevant.
 The bundled financial contract is synthetic and makes no claim about a real
 service or effectiveness. `intensity.md` describes core, full, and max.

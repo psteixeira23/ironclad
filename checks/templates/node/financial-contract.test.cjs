@@ -440,13 +440,17 @@ test('operational records keep one correlation ID and omit sensitive canaries', 
     principalId: 'user-alice', customerId: 'customer-alice', chargeId: 'telemetry-charge',
     amountCents: 80, currency: 'BRL', idempotencyKey: 'telemetry-refund',
   });
-  await system.emitSyntheticCanaries(canaries);
+  await system.emitSyntheticCanaries(canaries, correlationId);
+  system.observeSyntheticLatencies(Array.from({ length: 100 }, (_, index) => index + 1));
   const signals = system.capturedSignals();
   const operationalEvents = signals.logs.filter((event) => [
     'payment.charge.created', 'payment.charge.settled', 'payment.charge.refunded',
   ].includes(event.eventName));
 
   assert.deepEqual(operationalEvents.map((event) => event.correlationId), [correlationId, correlationId, correlationId]);
+  const canaryEvents = signals.logs.filter((event) => event.eventName === 'payment.synthetic.canary_check');
+  assert.deepEqual(canaryEvents.map((event) => event.outcome), ['success', 'failed']);
+  assert.ok(canaryEvents.every((event) => event.correlationId === correlationId), 'success and failure keep the same correlation ID');
   const serializedSignals = JSON.stringify(signals);
   for (const canary of canaries) assert.ok(!serializedSignals.includes(canary), `${canary} leaked into a captured output boundary`);
   for (const boundary of ['logs', 'spans', 'metrics', 'errors', 'audit']) {
@@ -454,8 +458,22 @@ test('operational records keep one correlation ID and omit sensitive canaries', 
   }
   assert.ok(signals.spans.some((span) => span.correlationId === correlationId), 'span must carry the end-to-end correlation ID');
   assert.ok(signals.errors.some((error) => error.code === 'SYNTHETIC_REJECTED'), 'error boundary must be exercised');
-  assert.deepEqual(signals.metrics[0].percentiles, { p50: 1, p95: 1, p99: 1 });
+  const latency = signals.metrics.find((metric) => metric.name === 'payment.operation.duration_ms'
+    && metric.labels?.method === 'pix');
+  assert.deepEqual(latency.percentiles, { p50: 50, p95: 100, p99: 100 }, 'percentiles must be calculated from 100 histogram observations');
+  assert.deepEqual(latency.labels, { operation: 'payment', result: 'success', method: 'pix' });
+  assert.equal(system.capturedSignals().metrics.find((metric) => metric.name === 'payment.operation.duration_ms'
+    && metric.labels?.method === 'other').percentiles.p99, null, 'p99 must be withheld below minimum volume');
+  assert.equal(system.health(0.02).status, 'alert');
+  assert.equal(system.health(0.01).status, 'ok');
+  assert.equal(system.health(0.02).windowMinutes, 5);
+  assert.ok(system.health(0.02).owner && system.health(0.02).action, 'health threshold needs owner and action');
   assert.ok(signals.metrics.every((metric) => system.telemetryMetricNames().includes(metric.name)), 'metric names must come from the fixed catalog');
+  for (const metric of signals.metrics.filter((item) => item.labels)) {
+    assert.ok(['payment', 'webhook', 'refund'].includes(metric.labels.operation));
+    assert.ok(['success', 'rejected', 'failed'].includes(metric.labels.result));
+    assert.ok(['pix', 'card', 'other'].includes(metric.labels.method));
+  }
   for (const event of signals.logs) assert.equal(system.validateTelemetryEvent(event), true);
   for (const auditEvent of signals.audit) {
     assert.ok(auditEvent.actorId, 'audit events require an actor');

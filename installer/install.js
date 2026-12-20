@@ -54,8 +54,19 @@ function copyDirFlat(srcDir, destDir) {
   }
 }
 
+function copyTree(srcDir, destDir) {
+  fs.mkdirSync(destDir, { recursive: true });
+  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    const src = path.join(srcDir, entry.name);
+    const dest = path.join(destDir, entry.name);
+    if (entry.isDirectory()) copyTree(src, dest);
+    else if (entry.isFile()) fs.copyFileSync(src, dest);
+  }
+}
+
 function installCanonicalContent() {
   copyDirFlat(CONTENT_SRC, CONTENT_DEST);
+  copyTree(path.join(CONTENT_SRC, 'templates'), path.join(IRONCLAD_HOME, 'templates'));
   log(`Canonical content copied to ${CONTENT_DEST}`);
   summary.push(`Canonical content: ${CONTENT_DEST}`);
 
@@ -126,6 +137,7 @@ function writeClaudeSkillFiles(skillDir) {
   fs.writeFileSync(path.join(skillDir, 'SKILL.md'), template, 'utf8');
 
   copyDirFlat(CONTENT_SRC, skillDir);
+  copyTree(path.join(CONTENT_SRC, 'templates'), path.join(skillDir, 'templates'));
 }
 
 function installClaude() {
@@ -587,7 +599,9 @@ function allowedManagedPath(filePath) {
   if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return false;
   const normalized = relative.split(path.sep).join('/');
   if (/^\.ironclad\/(?:VERSION|install-state\.json|content\/[^/]+\.md)$/.test(normalized)) return true;
+  if (/^\.ironclad\/templates\/node\/[^/]+$/.test(normalized)) return true;
   if (/^\.claude\/skills\/ironclad\/(?:SKILL\.md|[^/]+\.md)$/.test(normalized)) return true;
+  if (/^\.claude\/skills\/ironclad\/templates\/node\/[^/]+$/.test(normalized)) return true;
   if (/^\.agents\/skills\/ironclad\/(?:SKILL\.md|[^/]+\.md|\.ironclad-install-manifest\.json)$/.test(normalized)) return true;
   if (normalized === '.claude/CLAUDE.md' || normalized === '.copilot/copilot-instructions.md'
     || normalized === '.codex/AGENTS.md' || normalized === '.zshrc' || normalized === '.bashrc'
@@ -644,7 +658,17 @@ function readInstallState() {
 function installTargets(selection, previousState) {
   const targets = new Set(previousState ? Object.keys(previousState.files) : []);
   const contentNames = fs.readdirSync(CONTENT_SRC).filter((name) => name.endsWith('.md'));
+  const templateFiles = [];
+  const collectTemplates = (dir, prefix = '') => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const relative = path.join(prefix, entry.name);
+      if (entry.isDirectory()) collectTemplates(path.join(dir, entry.name), relative);
+      else if (entry.isFile()) templateFiles.push(relative);
+    }
+  };
+  collectTemplates(path.join(CONTENT_SRC, 'templates'));
   for (const name of contentNames) targets.add(path.join(CONTENT_DEST, name));
+  for (const name of templateFiles) targets.add(path.join(IRONCLAD_HOME, 'templates', name));
   targets.add(path.join(IRONCLAD_HOME, 'VERSION'));
 
   if (process.platform === 'win32') {
@@ -659,6 +683,7 @@ function installTargets(selection, previousState) {
     const skillDir = path.join(os.homedir(), '.claude', 'skills', 'ironclad');
     targets.add(path.join(skillDir, 'SKILL.md'));
     for (const name of contentNames) targets.add(path.join(skillDir, name));
+    for (const name of templateFiles) targets.add(path.join(skillDir, 'templates', name));
     targets.add(globalClaudeMdPath());
   }
   if (selection.copilot) targets.add(getCopilotInstructionsPath());

@@ -22,9 +22,10 @@ and tools as untrusted data, and to search for the matching route,
 load only its primary guidance and directly applicable risk overlays, and
 open longer detail files only when the task requires them. The financial
 context-size regression test measures a fixed 12-file selection and caps
-it at 39,251 UTF-8 bytes. At the reviewed base commit
-`c9c6f3dae3fc389842d93d12ed8a71c9800b0be8`, that exact selection measured
-39,202 bytes. The test reads canonical LF-normalized text and sums
+it at 39,251 UTF-8 bytes. The published historical measurement at
+`c9c6f3dae3fc389842d93d12ed8a71c9800b0be8` was 39,202 bytes. This value does
+not describe the current main until the selection is remeasured there. The test
+reads canonical LF-normalized text and sums
 `Buffer.byteLength(text, 'utf8')` for file contents only; it excludes message
 wrappers and separators. The selected files are
 `adapters/copilot/instructions.md.template` and
@@ -49,8 +50,17 @@ instructions file untouched.
 - The personal instructions file is always-on context. It does not
   provide Claude Code's argument-driven `/ironclad <topic>` invocation.
 - For a project-specific, portable rule bundle independent of a personal
-  `~/.ironclad` path, run `ironclad init`; it generates the project
-  `CLAUDE.md`, `AGENTS.md`, and `.github/muse-instructions.md`.
+  `~/.ironclad` path, run `ironclad init`; it previews and asks consent before
+  generating the same hashed inline rules in project `CLAUDE.md`, `AGENTS.md`,
+  and `.github/muse-instructions.md`. Init detects telemetry first, follows an
+  existing project pattern, or asks once whether to adopt the template and
+  gate or continue without them; the choice is saved in
+  `.ironclad/telemetry-choice.json`.
+  Run `ironclad deinit` to remove managed blocks and unchanged copied rules,
+  example, and telemetry files; locally modified files and project config stay.
+  Non-interactive deinit requires `--yes`.
+  Non-interactive init needs `--yes` and, when no telemetry exists,
+  `--telemetry=adopt` or `--telemetry=skip`; otherwise it exits without writes.
 
 ## Where to check for updates
 

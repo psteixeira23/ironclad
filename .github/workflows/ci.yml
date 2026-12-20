@@ -55,3 +55,7 @@ jobs:
         run: node --test checks/templates/node/financial-contract.test.cjs
         env:
           IRONCLAD_FINANCE_TEST_ADAPTER: checks/templates/node/fixture-adapter.cjs
+      - name: Verify financial contract mutation resistance
+        run: node checks/templates/node/financial-contract-mutation.test.cjs
+      - name: Verify telemetry gate and mutation resistance
+        run: node checks/templates/node/telemetry-gate-mutation.test.cjs
