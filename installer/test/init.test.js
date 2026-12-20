@@ -19,7 +19,7 @@ const INSTALL_JS = path.join(REPO_ROOT, 'installer', 'install.js');
 
 function runInstaller(home) {
   const env = installerTestEnv(home);
-  spawnSync('node', [INSTALL_JS], { input: '1\ny\nn\nN\n', env, stdio: ['pipe', 'pipe', 'pipe'] });
+  return spawnSync('node', [INSTALL_JS], { input: '1\ny\nn\nN\n', env, encoding: 'utf8' });
 }
 
 function runInit(home, args, initFlags = ['--yes', '--telemetry=skip']) {
@@ -256,9 +256,13 @@ function projectBundleCases() {
 function telemetryChoiceCases() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-init-home-'));
   try {
+    const installation = runInstaller(home);
+    assert.strictEqual(installation.status, 0, installation.stderr || 'isolated installation failed');
     const adopting = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-adopt-'));
     fs.mkdirSync(path.join(adopting, 'src'));
-    const adopted = runInit(home, ['--path', adopting], ['--yes', '--telemetry=adopt']);
+    const adopted = spawnSync(process.execPath, [
+      path.join(home, '.local', 'bin', 'ironclad'), 'init', '--path', adopting, '--yes', '--telemetry=adopt',
+    ], { env: installerTestEnv(home), encoding: 'utf8' });
     assert.strictEqual(adopted.status, 0, adopted.stderr);
     assert.match(adopted.stdout, /Template files to copy/);
     assert.strictEqual(readText(path.join(adopting, '.ironclad/telemetry-choice.json')).includes('"choice": "adopt"'), true);

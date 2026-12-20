@@ -159,6 +159,22 @@ function resolveContentSource() {
   throw new Error('Canonical Ironclad content was not found. Run the installer or use a repository checkout.');
 }
 
+function resolveTelemetryTemplateSource(contentDir) {
+  const candidates = [
+    path.join(contentDir, 'templates', 'node'),
+    path.join(path.dirname(contentDir), 'templates', 'node'),
+  ];
+  const required = ['telemetry.cjs', 'telemetry-canary.test.cjs', 'verify-telemetry.cjs', 'ironclad-telemetry.config.json', 'README.md'];
+  for (const candidate of candidates) {
+    if (!fs.existsSync(candidate) || !fs.lstatSync(candidate).isDirectory()) continue;
+    if (required.every((name) => {
+      const filePath = path.join(candidate, name);
+      return fs.existsSync(filePath) && fs.lstatSync(filePath).isFile();
+    })) return candidate;
+  }
+  throw new Error('Node telemetry template was not found beside canonical content. No project files were changed.');
+}
+
 function listContentFiles(contentDir) {
   const files = fs.readdirSync(contentDir)
     .filter((name) => name.endsWith('.md'))
@@ -400,6 +416,7 @@ function runInit(args) {
       const conflicts = templateFiles.filter((name) => fs.existsSync(path.join(templateDir, name)) && !choiceState?.templateHashes?.[name]);
       if (conflicts.length) throw new Error(`Telemetry adoption would overwrite existing project files: ${conflicts.join(', ')}`);
     }
+    const templateSource = adopt ? resolveTelemetryTemplateSource(sourceDir) : null;
     if (choice === 'skip' && choiceState?.templateHashes) {
       for (const [name, hash] of Object.entries(choiceState.templateHashes)) {
         const target = path.join(templateDir, name);
@@ -428,7 +445,6 @@ function runInit(args) {
       fs.writeFileSync(choicePath, JSON.stringify({ choice: detection.found ? 'existing' : choice, askedAtInit: !detection.found }, null, 2) + '\n', 'utf8');
     }
     if (adopt) {
-      const templateSource = path.join(sourceDir, 'templates', 'node');
       fs.mkdirSync(templateDir, { recursive: true });
       const hashes = { ...(choiceState?.templateHashes || {}) };
       const locallyModified = new Set();
