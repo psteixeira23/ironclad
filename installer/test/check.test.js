@@ -14,7 +14,8 @@ const project = path.join(tmpRoot, 'project');
 fs.mkdirSync(project);
 
 function runCli(args) {
-  return spawnSync('node', [BIN, ...args], { cwd: project, encoding: 'utf8' });
+  const initArgs = args[0] === 'init' ? ['--yes', '--telemetry=skip'] : [];
+  return spawnSync('node', [BIN, ...args, ...initArgs], { cwd: project, encoding: 'utf8' });
 }
 
 function runGit(args) {

@@ -30,7 +30,7 @@ const legacyText = '# Local project instructions\nmax\nKeep this note.\n';
 fs.writeFileSync(legacyPath, legacyText, 'utf8');
 
 try {
-  const result = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'ironclad'), 'init', '--path', project], {
+  const result = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'ironclad'), 'init', '--path', project, '--yes'], {
     cwd: ROOT,
     env: installerTestEnv(home),
     encoding: 'utf8',

@@ -34,8 +34,7 @@ assert.ok(routeRows.some((line) => /Persistence, SQL, schema, or migration/.test
 assert.ok(routeRows.some((line) => /Authentication, authorization, or untrusted input/.test(line)
   && /`security\.md`/.test(line)),
 'trust-boundary route must select the security overlay');
-assert.match(routing, /Load the most specific primary for each changed behavior/);
-assert.match(routing, /each directly applicable risk overlay/);
+assert.match(routing, /Load the most specific primary and directly applicable risk overlays/);
 assert.match(backend, /strictly\s+positive, reject zero and negatives/);
 
 const aiPolicy = readText(path.join(ROOT, 'content', 'ai-usage-policy.md'));

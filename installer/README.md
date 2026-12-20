@@ -79,11 +79,24 @@ installer's recorded version and preserves locally changed files.
    `%LOCALAPPDATA%` location and reports whether its bin directory is on
    the current `PATH`; add it through Environment Variables and open a new
    terminal. It does not use `setx`.
-8. Running `ironclad init` in a project creates or updates `CLAUDE.md`,
-   `AGENTS.md`, and `.github/muse-instructions.md`, with the source version
-   and content SHA-256. It also copies the canonical Markdown rules into
-   `.ironclad/ironclad-content/`, so the project instructions work without
-   the user's home-directory installation.
+8. Running `ironclad init` previews exact paths and inline bytes, asks for
+   consent, then creates or updates identical hashed rules in `CLAUDE.md`,
+   `AGENTS.md`, and `.github/muse-instructions.md`. It copies canonical rules
+   into `.ironclad/ironclad-content/`. Before copying telemetry, init scans
+   source and imports for an existing project pattern. If found, it follows
+   that pattern. If absent, it asks once to adopt the project template and
+   gate or continue without them; the choice is stored in
+   `.ironclad/telemetry-choice.json`. Adopted files are placed under
+   `telemetry/`, and the gate command is
+   `node ./telemetry/verify-telemetry.cjs telemetry/ironclad-telemetry.config.json`.
+   Edit the saved `choice` to `adopt` or `skip` and rerun init to change it.
+   `ironclad deinit` removes managed instruction blocks and choice state, then
+   removes unchanged copied rules, example, and telemetry files. Locally
+   modified files and project-owned configuration are preserved with a notice. Non-interactive deinit requires `--yes`.
+   In a terminal, init previews the paths and asks whether to proceed. Without
+   a terminal, pass `--yes`; for a project without telemetry, also pass
+   `--telemetry=adopt` or `--telemetry=skip`. Missing confirmation exits before
+   any project files are created.
 
 ## Release verification and update rollback
 

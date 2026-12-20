@@ -22,9 +22,9 @@ function runInstaller(home) {
   spawnSync('node', [INSTALL_JS], { input: '1\ny\nn\nN\n', env, stdio: ['pipe', 'pipe', 'pipe'] });
 }
 
-function runInit(home, args) {
+function runInit(home, args, initFlags = ['--yes', '--telemetry=skip']) {
   const env = installerTestEnv(home);
-  return spawnSync('node', [IRONCLAD_BIN, 'init', ...args], { env, encoding: 'utf8' });
+  return spawnSync('node', [IRONCLAD_BIN, 'init', ...args, ...initFlags], { env, encoding: 'utf8' });
 }
 
 function markerCases() {
@@ -88,7 +88,7 @@ function argParsingCases() {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-cwd-'));
     const result = spawnSync(
       'node',
-      [IRONCLAD_BIN, 'init', `--path=${target}`],
+      [IRONCLAD_BIN, 'init', `--path=${target}`, '--yes', '--telemetry=skip'],
       { cwd, env: installerTestEnv(home), encoding: 'utf8' }
     );
     assert.strictEqual(result.status, 0, '--path=<dir>: expected exit 0');
@@ -116,6 +116,17 @@ function argParsingCases() {
     assert.notStrictEqual(result.status, 0, `${args.join(' ')}: expected non-zero exit`);
     assert.ok(!fs.existsSync(path.join(cwd, 'CLAUDE.md')), `${args.join(' ')}: must create nothing`);
     fs.rmSync(cwd, { recursive: true, force: true });
+  }
+
+  {
+    const target = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-no-consent-'));
+    const result = spawnSync('node', [IRONCLAD_BIN, 'init', '--path', target], {
+      cwd: target, env: installerTestEnv(home), encoding: 'utf8',
+    });
+    assert.notStrictEqual(result.status, 0);
+    assert.match(result.stderr, /Non-interactive init requires explicit confirmation: pass --yes/);
+    assert.deepStrictEqual(fs.readdirSync(target), [], 'missing confirmation must not create partial files');
+    fs.rmSync(target, { recursive: true, force: true });
   }
 
   {
@@ -195,12 +206,18 @@ function projectBundleCases() {
       assert.match(text, /Project-specific .* notes\./, `${path.basename(target)} must preserve user text`);
       assert.ok(text.includes(`Ironclad version: ${version}`), `${target} must declare the source version`);
       assert.ok(text.includes(`Content SHA-256: ${hash}`), `${target} must declare the content hash`);
-      assert.ok(text.includes('.ironclad/ironclad-content/task-routing.md'));
+      assert.ok(text.includes('.ironclad/ironclad-content/'));
+      assert.match(text, /Prevent financial bugs by class/);
+      assert.match(text, /never log sensitive data/);
+      assert.match(text, /Inline rules SHA-256: [a-f0-9]{64}/);
     }
+    assert.strictEqual(generatedFiles.map(readText).map((text) => text.match(/<!-- IRONCLAD START -->[\s\S]*?<!-- IRONCLAD END -->/)[0]).every((block, _, all) => block === all[0]), true, 'all harnesses must receive identical inline rules');
 
     const firstRun = generatedFiles.map((target) => readText(target));
     const resultAgain = runInit(home, ['--path', project]);
     assert.strictEqual(resultAgain.status, 0, resultAgain.stderr);
+    assert.doesNotMatch(resultAgain.stdout, /Adopt the Ironclad telemetry/);
+    assert.ok(!fs.existsSync(path.join(project, 'telemetry')));
     assert.deepStrictEqual(
       generatedFiles.map((target) => readText(target)),
       firstRun,
@@ -236,6 +253,100 @@ function projectBundleCases() {
   }
 }
 
+function telemetryChoiceCases() {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-init-home-'));
+  try {
+    const adopting = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-adopt-'));
+    fs.mkdirSync(path.join(adopting, 'src'));
+    const adopted = runInit(home, ['--path', adopting], ['--yes', '--telemetry=adopt']);
+    assert.strictEqual(adopted.status, 0, adopted.stderr);
+    assert.match(adopted.stdout, /Template files to copy/);
+    assert.strictEqual(readText(path.join(adopting, '.ironclad/telemetry-choice.json')).includes('"choice": "adopt"'), true);
+    for (const name of ['telemetry.cjs', 'telemetry-canary.test.cjs', 'verify-telemetry.cjs', 'ironclad-telemetry.config.json', 'README.md']) {
+      assert.ok(fs.existsSync(path.join(adopting, 'telemetry', name)), `${name} must be copied on adoption`);
+    }
+    const gate = spawnSync('node', ['telemetry/verify-telemetry.cjs', 'telemetry/ironclad-telemetry.config.json'], {
+      cwd: adopting, encoding: 'utf8',
+    });
+    assert.strictEqual(gate.status, 0, gate.stderr || gate.stdout);
+    assert.match(gate.stdout, /Financial telemetry gate: PASS/);
+    const secondInit = runInit(home, ['--path', adopting]);
+    assert.strictEqual(secondInit.status, 0, secondInit.stderr);
+    assert.doesNotMatch(secondInit.stdout, /Adopt the Ironclad telemetry/);
+    fs.writeFileSync(path.join(adopting, '.ironclad', 'config'), 'core\n');
+    const preservedOutside = ['CLAUDE.md', 'AGENTS.md', '.github/muse-instructions.md'].map((name) => {
+      const file = path.join(adopting, name);
+      const before = readTextBuffer(file);
+      const start = before.indexOf(Buffer.from('<!-- IRONCLAD START -->'));
+      const end = before.indexOf(Buffer.from('<!-- IRONCLAD END -->')) + Buffer.byteLength('<!-- IRONCLAD END -->');
+      const outside = Buffer.concat([before.subarray(0, start), before.subarray(end)]);
+      fs.appendFileSync(file, 'user-owned byte sentinel\n');
+      return [file, outside, readTextBuffer(file).subarray(readTextBuffer(file).indexOf(Buffer.from('user-owned byte sentinel')))];
+    });
+    fs.appendFileSync(path.join(adopting, 'telemetry', 'README.md'), '\nlocal edit\n');
+    const beforeUnconfirmedDeinit = preservedOutside.map(([file]) => readTextBuffer(file));
+    const unconfirmedDeinit = spawnSync('node', [IRONCLAD_BIN, 'deinit', '--path', adopting], {
+      env: installerTestEnv(home), encoding: 'utf8',
+    });
+    assert.notStrictEqual(unconfirmedDeinit.status, 0);
+    assert.match(unconfirmedDeinit.stderr, /non-interactive deinit requires --yes/);
+    assert.deepStrictEqual(preservedOutside.map(([file]) => readTextBuffer(file)), beforeUnconfirmedDeinit);
+    assert.ok(fs.existsSync(path.join(adopting, 'telemetry', 'telemetry.cjs')));
+    const deinit = spawnSync('node', [IRONCLAD_BIN, 'deinit', '--path', adopting, '--yes'], {
+      env: installerTestEnv(home), encoding: 'utf8',
+    });
+    assert.strictEqual(deinit.status, 0, deinit.stderr);
+    for (const [file, outside, sentinel] of preservedOutside) {
+      const after = readTextBuffer(file);
+      assert.ok(after.subarray(after.length - sentinel.length).equals(sentinel));
+      assert.ok(after.subarray(0, after.length - sentinel.length).equals(outside), 'deinit must preserve every byte outside the managed block');
+    }
+    assert.ok(!fs.existsSync(path.join(adopting, 'telemetry', 'telemetry.cjs')));
+    assert.ok(fs.existsSync(path.join(adopting, 'telemetry', 'README.md')), 'modified copied template must be preserved');
+    assert.match(deinit.stdout, /Preserving locally modified template/);
+    assert.ok(!fs.existsSync(path.join(adopting, '.ironclad', 'ironclad-content')));
+    assert.ok(!fs.existsSync(path.join(adopting, '.github', 'CODEOWNERS.ironclad.example')));
+    assert.strictEqual(readText(path.join(adopting, '.ironclad', 'config')), 'core\n', 'deinit must preserve project-owned config');
+    fs.rmSync(adopting, { recursive: true, force: true });
+
+    const switching = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-switch-'));
+    assert.strictEqual(runInit(home, ['--path', switching], ['--yes', '--telemetry=adopt']).status, 0);
+    const switchingChoicePath = path.join(switching, '.ironclad/telemetry-choice.json');
+    const switchingChoice = JSON.parse(readText(switchingChoicePath));
+    switchingChoice.choice = 'skip';
+    fs.writeFileSync(switchingChoicePath, JSON.stringify(switchingChoice, null, 2) + '\n');
+    fs.appendFileSync(path.join(switching, 'telemetry', 'README.md'), '\nlocal edit\n');
+    const switched = runInit(home, ['--path', switching], ['--yes']);
+    assert.strictEqual(switched.status, 0, switched.stderr);
+    assert.ok(!fs.existsSync(path.join(switching, 'telemetry', 'telemetry.cjs')));
+    assert.ok(fs.existsSync(path.join(switching, 'telemetry', 'README.md')));
+    assert.match(switched.stdout, /Preserving locally modified template while declining adoption/);
+    assert.strictEqual(JSON.parse(readText(switchingChoicePath)).choice, 'skip');
+    fs.rmSync(switching, { recursive: true, force: true });
+
+    const declining = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-decline-'));
+    const declined = runInit(home, ['--path', declining]);
+    assert.strictEqual(declined.status, 0, declined.stderr);
+    assert.strictEqual(readText(path.join(declining, '.ironclad/telemetry-choice.json')).includes('"choice": "skip"'), true);
+    assert.ok(!fs.existsSync(path.join(declining, 'telemetry')));
+    fs.rmSync(declining, { recursive: true, force: true });
+
+    const existing = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-existing-'));
+    fs.mkdirSync(path.join(existing, 'src'));
+    fs.writeFileSync(path.join(existing, 'src', 'telemetry.js'), 'export const logger = createLogger();\n');
+    const detected = runInit(home, ['--path', existing], ['--yes']);
+    assert.strictEqual(detected.status, 0, detected.stderr);
+    assert.match(detected.stdout, /existing project pattern/);
+    assert.doesNotMatch(detected.stdout, /Adopt the Ironclad telemetry/);
+    assert.ok(!fs.existsSync(path.join(existing, 'telemetry')));
+    fs.rmSync(adopting, { recursive: true, force: true });
+    fs.rmSync(existing, { recursive: true, force: true });
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+}
+
 markerCases();
 argParsingCases();
 projectBundleCases();
+telemetryChoiceCases();

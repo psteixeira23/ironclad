@@ -45,3 +45,16 @@ For project-specific intensity, use `.ironclad/config` with `core`, `full`,
 or `max`; without a valid setting, the default is `core`. A legacy regular
 file named `.ironclad` is not read as configuration. `ironclad init` leaves
 it intact and prints manual migration instructions.
+
+`ironclad init` previews exact files and inline bytes and asks consent before
+writing identical rules into the three project instruction files. It detects
+existing telemetry before offering adoption; otherwise it asks once and
+records `adopt` or `skip` in `.ironclad/telemetry-choice.json`. Adopted Node
+template files are placed under `telemetry/` and checked with the command
+printed in the inline project rules.
+Interactive init asks before writing. A non-interactive run needs `--yes`,
+plus `--telemetry=adopt` or `--telemetry=skip` when project telemetry is absent;
+without confirmation it exits before writing files.
+`ironclad deinit` removes managed blocks and unchanged copied rules, example,
+and telemetry files while preserving locally modified files and project config.
+Non-interactive deinit requires `--yes`.

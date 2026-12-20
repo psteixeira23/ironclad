@@ -50,8 +50,17 @@ instructions file untouched.
 - The personal instructions file is always-on context. It does not
   provide Claude Code's argument-driven `/ironclad <topic>` invocation.
 - For a project-specific, portable rule bundle independent of a personal
-  `~/.ironclad` path, run `ironclad init`; it generates the project
-  `CLAUDE.md`, `AGENTS.md`, and `.github/muse-instructions.md`.
+  `~/.ironclad` path, run `ironclad init`; it previews and asks consent before
+  generating the same hashed inline rules in project `CLAUDE.md`, `AGENTS.md`,
+  and `.github/muse-instructions.md`. Init detects telemetry first, follows an
+  existing project pattern, or asks once whether to adopt the template and
+  gate or continue without them; the choice is saved in
+  `.ironclad/telemetry-choice.json`.
+  Run `ironclad deinit` to remove managed blocks and unchanged copied rules,
+  example, and telemetry files; locally modified files and project config stay.
+  Non-interactive deinit requires `--yes`.
+  Non-interactive init needs `--yes` and, when no telemetry exists,
+  `--telemetry=adopt` or `--telemetry=skip`; otherwise it exits without writes.
 
 ## Where to check for updates
 

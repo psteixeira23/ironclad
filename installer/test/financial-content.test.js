@@ -172,7 +172,7 @@ assert.match(routingTable[1], /`payment-rails\.md`/);
 assert.match(routingTable[1], /financial transaction telemetry/i);
 assert.match(routingTable[1], /`telemetry\.md`/);
 assert.match(routing, /`telemetry\.md` replaces `observability\.md`/);
-assert.match(routing, /money movement or financial state.*`finance\.md`/i);
+assert.match(routing, /money movement, financial transaction, balance, ledger, or financial state.*`finance\.md`/i);
 
 for (const file of [
   'adapters/claude/SKILL.md.template',

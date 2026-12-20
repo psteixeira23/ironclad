@@ -1,5 +1,11 @@
 # Copyable Node financial telemetry
 
+`ironclad init` copies these files under the project's `telemetry/` directory
+only after the user adopts the Ironclad pattern. Its generated config points
+back to the project's `src/` tree, and the inline instruction block prints the
+matching gate command. For manual adoption, the files may also be copied into
+the service root and run using the root-level command below.
+
 For a new financial service or money flow, copy `telemetry.cjs`,
 `telemetry-canary.test.cjs`, `verify-telemetry.cjs`, and
 `ironclad-telemetry.config.json` into the service root before functional code.

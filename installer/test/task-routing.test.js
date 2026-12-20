@@ -33,7 +33,7 @@ assert.match(installedRouting, /Plan-first confirmation: schema change, new depe
 assert.doesNotMatch(installedRouting, /Planning a non-trivial or high-impact change/);
 assert.match(installedRouting, /`backend\.md` applies to service\/API behavior or boundaries, not standalone helpers or libraries/);
 assert.match(installedRouting, /`backend\.md` applies to service\/API behavior or boundaries/);
-assert.match(installedRouting, /Route by changed behavior, not incidental keywords or implementation language/);
+assert.match(installedRouting, /Route by behavior/);
 assert.match(installedRouting, /standalone concurrent algorithm uses `concurrency\.md` and `testing\.md`; add `database\.md` only when stored state coordinates it/);
 assert.match(installedRouting, /add `database\.md` only when stored state coordinates it/);
 assert.match(installedFrontend, /Keep every action keyboard-operable/);
@@ -74,10 +74,10 @@ assert.ok(
 for (const route of ['Architecture, paradigm, module boundary, or ownership decision', 'Native mobile application', 'Data pipelines, analytics, notebooks, or ML', 'Shell, CLI, CI/CD, infrastructure, deployment, or release']) {
   assert.ok(expected.includes(route), `canonical route missing: ${route}`);
 }
-assert.match(installedRouting, /repository-declared toolchains and commands/);
-assert.match(installedRouting, /always-on floor is a baseline, not a replacement for detailed guidance/);
+assert.match(installedRouting, /declared toolchains to identify stack\/native commands/);
+assert.match(installedRouting, /floor is baseline, not domain guidance/);
 assert.doesNotMatch(installedRouting, /`package\.json`|`pyproject\.toml`|`pom\.xml`|`go\.mod`|`Cargo\.toml`/);
-for (const marker of ['FFI', '`unsafe` blocks', 'ABI boundaries', 'platform SDK']) {
+for (const marker of ['FFI', '`unsafe`', 'ABI', 'SDK']) {
   assert.ok(installedRouting.includes(marker), `non-exhaustive toolchain or native-boundary guidance missing: ${marker}`);
 }
 assert.match(skill, /Search by symbol and behavior; read only relevant files/);
