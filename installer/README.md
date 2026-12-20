@@ -1,8 +1,8 @@
 # Installer
 
 `install.js` is a single cross-platform Node.js CLI, no dependencies, that
-installs Ironclad's content and per-harness adapters. It runs identically
-on macOS and Windows via `node install.js`.
+installs Ironclad's content and per-harness adapters. It runs on macOS, Linux,
+and Windows via `node install.js`; PATH handling differs per platform.
 
 ## Running it
 
@@ -117,8 +117,8 @@ operation rolls back from that journal; if the process stops unexpectedly,
 the next explicitly confirmed install recovers the interrupted transaction
 before proceeding. The journal is removed after success.
 
-The whole run is idempotent: running it again updates an existing install
-in place instead of duplicating content. A local manifest at
+The whole run is designed to be idempotent: running it again updates an
+existing install in place instead of duplicating content. A local manifest at
 `~/.ironclad/install-state.json` records original contents and installed hashes so
 the current installer can safely restore files it captured. It may contain copies
 of pre-existing instruction files and is written with mode `0600`. Backups are

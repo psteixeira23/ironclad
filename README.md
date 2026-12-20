@@ -7,9 +7,9 @@
 
 An AI coding agent writes code that compiles, passes review, and still ships a table with no pagination or a duplicate CNPJ in the database.
 
-Ironclad is a portable engineering governance toolkit for AI coding agents: a consistent set of architecture, security, testing, and process rules in one place, with a thin, harness-specific adapter per AI coding tool, so the same standards apply everywhere without being rewritten per project or per tool. Two things put it in charge rather than just on the record:
+Ironclad is an engineering governance toolkit for Claude Code, Copilot CLI, and Codex, [within each harness's limits](#supported-harnesses). It keeps architecture, security, testing, and process guidance in one place, with a thin adapter for each tool. The instructions guide agent behavior and do not guarantee that every risk is identified. Two things put it in charge rather than just on the record:
 
-- **An intensity dial that governs how much guidance is read, not whether safety rules apply.** `core` (the default) reads the primary file for each behavior and directly applicable risk overlays; `max` additionally applies the full review checklist to the changed surface before calling anything done. The confirmation protocol for schema changes, new dependencies, and anything else irreversible is the same at every level, see "Intensity levels" below.
+- **An intensity dial that governs how much guidance is read, not whether safety rules apply.** `core` (the default) reads the primary file for each behavior and directly applicable risk overlays; `max` additionally applies the full review checklist to the changed surface before calling anything done. The confirmation protocol for schema changes, new dependencies, and anything else irreversible is the same at every level, see "Intensity levels" below. Invocation is probabilistic without `ironclad init` or the opt-in global floor.
 - **Project-pinned instructions for all three harnesses.** `ironclad init` writes `CLAUDE.md`, `AGENTS.md`, and `.github/muse-instructions.md`, with the Ironclad version and content hash, and bundles the rules locally so remote environments do not depend on a personal installation.
 
 ## Support
@@ -46,11 +46,13 @@ Ironclad keeps the actual rules in one place in this repository, [`content/`](co
 
 ## What's inside
 
+The table describes guidance the agent is instructed to follow, not enforcement. Invocation is probabilistic without `ironclad init` or the opt-in global floor.
+
 - **[`content/`](content/)**, the canonical engineering rules, one topic per file:
 
   | File                  | Covers                                                                                                                                        |
   | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `floor.md`            | The baseline loaded at every intensity level: AI use, prompt-injection resistance, language, security, and data protection.                     |
+  | `floor.md`            | Baseline guidance loaded at every intensity level: AI use, prompt-injection guidance (adversarial benchmark preregistered, not yet executed), language, security, and data protection.                     |
   | `language.md`         | Repository technical-language conventions while preserving product locales and regulatory language requirements.                              |
   | `plan.md`             | Alignment protocol run before coding: one question at a time, a short plan, then a go-ahead.                                                  |
   | `before-reporting.md` | Checklist before reporting a task done: tests actually run, nothing stubbed or TODO, every symbol confirmed, change kept in scope.            |
@@ -61,17 +63,17 @@ Ironclad keeps the actual rules in one place in this repository, [`content/`](co
   | `finance.md`          | Integer minor units, anchored dates, transaction state transitions, bound idempotency, webhook replay, authorization, and audit invariants. |
   | `model-tiers.md`      | Risk-based model assignment, independent review, and evidence requirements without vendor-specific defaults. |
   | `payment-rails.md`    | Core payment-rail webhook controls; points to on-demand Pix and card details. |
-  | `payment-rails-detail.md` | Pix rules P1–P26 and card rules C1–C12, loaded only for a matching rail control. |
+  | `payment-rails-detail.md` | 38 design controls mapped to primary sources (BCB, card brands, PCI DSS); per-rule confirmation status inside; not compliance. |
   | `frontend.md`         | XSS/output escaping, client-side storage, third-party script integrity, component structure.                                                  |
   | `database.md`         | Schema design, indexing, N+1 prevention, migrations, Row Level Security, preventing duplicate records under concurrency.                      |
   | `concurrency.md`      | Check-then-act in both shapes, atomic conditional updates, pessimistic and optimistic locking, concurrency testing.                           |
-  | `security.md`         | Conditional security guidance with OWASP ASVS and NIST SSDF verification profiles.                                                           |
+  | `security.md`         | Conditional security guidance mapped to OWASP ASVS and NIST SSDF; guidance, not ASVS or SSDF compliance.                                                           |
   | `testing.md`          | TDD, test scope, flaky or infeasible reproductions, meaningful coverage.                                                                                           |
   | `debug.md`            | Systematic debugging, local and production incidents.                                                                                         |
   | `refactor.md`         | Behavior-preserving change, characterization tests for legacy code.                                                                           |
   | `commits.md`          | Conventional Commits format, message content and length.                                                                                      |
-  | `observability.md`    | Instrumenting a system and detecting when something is wrong.                                                                                 |
-  | `telemetry.md`        | Financial event telemetry, field allowlists, outcome metrics, canary tests, and audit separation.                                             |
+  | `observability.md`    | Guidance for instrumenting a system and detecting when something is wrong; generated-service effectiveness is unmeasured pending M16.                                                                                 |
+  | `telemetry.md`        | Prescriptive financial event telemetry guidance and a synthetic contract; effectiveness remains unmeasured pending M16.                                             |
   | `resilience.md`       | Timeouts, retries, idempotency, graceful degradation for outbound calls.                                                                      |
   | `mobile.md`           | Native app lifecycle, permissions, offline behavior, accessibility, and platform testing.                                                     |
   | `data-ml.md`          | Data pipelines, notebooks, model evaluation, reproducibility, and privacy boundaries.                                                        |
@@ -79,8 +81,13 @@ Ironclad keeps the actual rules in one place in this repository, [`content/`](co
   | `lgpd.md`             | Personal data protection (LGPD, GDPR, or equivalent), with extra guidance when minors are among the project's users.                          |
   | `ai-usage-policy.md`  | Team accountability for AI-generated code, and how the assistant should operate.                                                              |
   | `review-checklist.md` | The full code review checklist.                                                                                                               |
-  | `pr-review.md`        | Multi-lens pull request analysis workflow (`pr-review-adversarial.md`, `pr-review-edge-cases.md`, `pr-review-verification-gap.md`).          |
+  | `pr-review.md`        | 7 lens codes selected by diff type; typical code PR runs 4 to 5; parallel only where the harness has subagents, sequential otherwise.          |
   | `pr-review-observability.md` | Conditional review lens for changes to emitted or transported signals.                                                                  |
+  | `pr-review-adversarial.md` | Adversarial review lens for trust boundaries and misuse cases. |
+  | `pr-review-edge-cases.md` | Review lens for boundary conditions and unusual inputs. |
+  | `pr-review-verification-gap.md` | Review lens for gaps between claims and executable verification. |
+  | `pr-review-checklist.md` | Detailed checklist applied to changed code surfaces when selected. |
+  | `pr-review-editorial.md` | Review lens for user-facing and technical prose. |
   | `sandbox-claude.md`   | Claude Code permission, sandbox, network, credential, and MCP checks. |
   | `sandbox-codex.md`    | Codex sandbox, approval, network, credential, and MCP checks. |
   | `sandbox-copilot.md`  | Copilot CLI sandbox, permission, network, credential, and MCP checks. |
@@ -97,8 +104,12 @@ Ironclad keeps the actual rules in one place in this repository, [`content/`](co
 | Harness        | Status                                                                                                                                            |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Claude Code    | Personal skill (`/ironclad`)                                                                                                                  |
-| GitHub Copilot CLI | Always-on personal instructions; see `adapters/copilot/README.md` |
+| GitHub Copilot CLI | Always-on personal instructions (not VS Code Chat); see `adapters/copilot/README.md` |
 | OpenAI Codex   | Concise global `AGENTS.md` and on-demand native skill; loaded instruction files have a size cap, see `adapters/codex/README.md`                 |
+
+There are 41 Markdown guidance files in `content/`, including sub-lenses and
+on-demand details; they are not 41 equivalent modules. Claude Code skill
+invocation is probabilistic without `ironclad init` or the opt-in global floor.
 
 Installer automation options, restore behavior, and offline mirror instructions
 are documented in [`installer/README.md`](installer/README.md). Financial rail
@@ -112,12 +123,22 @@ Verify the archive with `gh attestation verify` against
 not a release and has no published attestation.
 
 Executable Semgrep fixtures cover financial-number coercion and sensitive log
-fields, including direct, nested, spread, alias, and interpolation cases. See
-[`checks/semgrep/README.md`](checks/semgrep/README.md) for the supported syntax
-and its limits.
+fields, including direct, nested, spread, alias, and interpolation cases. These
+are bounded syntactic patterns; a clean run does not prove no secret reaches
+logs. See [`checks/semgrep/README.md`](checks/semgrep/README.md) for the
+supported syntax and its limits.
+
+M14 v2 measured critical-bug means from 5.33 to 0.83 for Codex and 6.67 to
+2.83 for Copilot, with about +131% and +112% elapsed time. It used n=3 per arm,
+one synthetic prompt, no real PSP, and does not establish production effectiveness;
+the evaluation also records baseline variation, 4/120 scorer disagreements, a
+redacted anonymization leak, and simulated approval. Blind-ID mapping and raw
+elapsed times are archived with the
+[full protocol and result](evaluations/finance-v4/README.md).
 
 The preregistered prompt-injection regression protocol and synthetic cases are
-in [`evaluations/security-hardening-v1/`](evaluations/security-hardening-v1/).
+in [`evaluations/security-hardening-v1/`](evaluations/security-hardening-v1/)
+(execution pending: all cases currently NOT TESTED).
 
 ## Getting started
 
@@ -139,7 +160,7 @@ Run this inside each project where Ironclad should apply:
 ironclad init
 ```
 
-This writes or updates a demarcated block in `CLAUDE.md`, `AGENTS.md`, and `.github/muse-instructions.md`, and copies canonical rules to `.ironclad/ironclad-content/`. The version and SHA-256 are declared in each block. It works from a repository checkout without a personal `~/.ironclad` installation, preserves text outside the managed blocks, and is safe to re-run. Use `--path <dir>` to target another project directory. Project intensity is read from `.ironclad/config` (first non-comment line: `core`, `full`, or `max`; default `core`). If a project has the legacy regular file `.ironclad`, `ironclad init` leaves it untouched and explains how to move its level line to `.ironclad/config` before retrying.
+This writes or updates a demarcated block in `CLAUDE.md`, `AGENTS.md`, and `.github/muse-instructions.md`, and copies canonical rules to `.ironclad/ironclad-content/`. The version and SHA-256 are declared in each block. It works from a repository checkout without a personal `~/.ironclad` installation, preserves text outside the managed blocks, and is designed to be idempotent; a legacy `.ironclad` file requires manual migration. Use `--path <dir>` to target another project directory. Project intensity is read from `.ironclad/config` (first non-comment line: `core`, `full`, or `max`; default `core`). If a project has the legacy regular file `.ironclad`, `ironclad init` leaves it untouched and explains how to move its level line to `.ironclad/config` before retrying.
 
 ## Checking the installed version
 
@@ -176,7 +197,7 @@ that every risk is identified. See `content/intensity.md`.
 
 ## Versioning
 
-Version bumps are automatic, based on Conventional Commits (see `content/commits.md`): a `fix` commit bumps the patch number, a `feat` commit bumps minor, and a breaking-change marker bumps major. This happens locally, in a `pre-push` git hook, not in CI.
+Version bumps are automatic once the local `pre-push` git hook is installed, based on Conventional Commits (see `content/commits.md`): a `fix` commit bumps the patch number, a `feat` commit bumps minor, and a breaking-change marker bumps major. This happens locally, not in CI.
 
 The hook uses the local and remote SHAs from Git's pre-push input and creates a release
 commit only when the destination is `refs/heads/main`; pushes to feature
@@ -206,11 +227,13 @@ Coordinator of Software Engineering
 ## License
 
 Ironclad is source-available, not open-source licensed, under the PolyForm
-Noncommercial License 1.0.0. Commercial sale or monetization requires a
-separate written license signed by Patrick de Souza Teixeira; see
-[LICENSE](LICENSE) and [commercial licensing](COMMERCIAL-LICENSING.md). Use
-as a development tool in your own work, including paid or employer work, is
-covered by [ADDITIONAL-PERMISSIONS.md](ADDITIONAL-PERMISSIONS.md).
+Noncommercial License 1.0.0. Use as a tool in your own work, including paid
+work for an employer or client, is permitted by [additional
+permissions](ADDITIONAL-PERMISSIONS.md). Selling Ironclad, embedding it in a
+paid product, or listing it in a marketplace that charges requires a commercial
+license. The treatment of paid services built around Ironclad remains subject
+to legal review; see [LICENSE](LICENSE) and [commercial
+licensing](COMMERCIAL-LICENSING.md).
 Each commercial agreement must define a non-zero royalty percentage and
 its calculation basis. The public license includes specified permissions
 for certain organizations; see [LICENSE](LICENSE). Earlier releases

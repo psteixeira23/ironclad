@@ -10,4 +10,4 @@ Contact the copyright holder through [GitHub](https://github.com/psteixeira23) t
 
 This policy applies to copies distributed under the PolyForm Noncommercial terms. Copies of earlier releases that were distributed under MIT remain subject to the license supplied with those copies. This change does not revoke permissions previously granted for those releases.
 
-This page summarizes the licensing process. It is not a commercial license agreement and does not replace legal review of a signed agreement.
+This page summarizes the licensing process. The boundary between using Ironclad as a tool in paid work and selling a service built around Ironclad remains subject to legal review. Do not rely on this summary to price or offer such a service until that review is complete. This is not a commercial license agreement and does not replace legal review of a signed agreement.

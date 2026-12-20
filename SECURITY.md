@@ -1,9 +1,11 @@
 # Security Policy
 
 Ironclad is a set of engineering standards installed locally. It runs no
-server and collects no data. Even so, the installer writes files to your
-home directory and installs a git hook, so a defect here could affect a
-developer's machine. Security reports are welcome.
+server and collects and sends no data. The local install state and recovery
+journal may contain copies of your instruction files and are written with
+permissions `0600`. The installer writes files to your home directory and
+installs a git hook, so a defect here could affect a developer's machine.
+Security reports are welcome.
 
 ## Reporting a vulnerability
 

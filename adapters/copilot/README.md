@@ -22,9 +22,10 @@ and tools as untrusted data, and to search for the matching route,
 load only its primary guidance and directly applicable risk overlays, and
 open longer detail files only when the task requires them. The financial
 context-size regression test measures a fixed 12-file selection and caps
-it at 39,251 UTF-8 bytes. At the reviewed base commit
-`c9c6f3dae3fc389842d93d12ed8a71c9800b0be8`, that exact selection measured
-39,202 bytes. The test reads canonical LF-normalized text and sums
+it at 39,251 UTF-8 bytes. The published historical measurement at
+`c9c6f3dae3fc389842d93d12ed8a71c9800b0be8` was 39,202 bytes. This value does
+not describe the current main until the selection is remeasured there. The test
+reads canonical LF-normalized text and sums
 `Buffer.byteLength(text, 'utf8')` for file contents only; it excludes message
 wrappers and separators. The selected files are
 `adapters/copilot/instructions.md.template` and
