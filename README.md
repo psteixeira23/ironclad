@@ -136,6 +136,15 @@ redacted anonymization leak, and simulated approval. Blind-ID mapping and raw
 elapsed times are archived with the
 [full protocol and result](evaluations/finance-v4/README.md).
 
+M15's single synthetic digital-wallet brief reduced the critical-bug mean from
+4.83 to 2.33 for Codex and from 5.83 to 2.83 for Copilot, against a preregistered
+2.0 reduction per harness. Elapsed time rose about +17% and +57%. The blind score
+record reports 105/120 reviewer agreement and 67/67 existing tests passing;
+there were 3 runs per arm, no real PSP or production deployment, and pure means
+without Ironclad, not without other instructions. The original brief was not
+preserved, limiting independent rerun. See the [M15 results, raw timings, score
+cells, and limitations](evaluations/m15-wallet-brief/README.md).
+
 The preregistered prompt-injection regression protocol and synthetic cases are
 in [`evaluations/security-hardening-v1/`](evaluations/security-hardening-v1/)
 (execution pending: all cases currently NOT TESTED).

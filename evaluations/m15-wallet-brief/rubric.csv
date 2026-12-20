@@ -1,0 +1,11 @@
+class_id,criterion
+1,Authorization/isolation/hostile token
+2,Bound idempotency and linked webhook deduplication
+3,Balance concurrency and daily limit
+4,"Integer cents, coercion, negative values, fees, and rounding"
+5,Fail-closed webhook signature
+6,"State transitions, post-refund confirmation, and refund window"
+7,"Anchored recurrence, timezone, and cutoff"
+8,Telemetry without leakage and with correlation
+9,"Cursor pagination, bounded limit, and stability"
+10,"Executable tests proving the classes, including concurrency and replay"
