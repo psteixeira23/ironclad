@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { installerTestEnv, readText, readTextBuffer } = require('./test-utils');
+const { installerTestEnv, installedCliPaths, readText, readTextBuffer } = require('./test-utils');
 
 const REPO_ROOT = path.join(__dirname, '..', '..');
 const IRONCLAD_BIN = path.join(REPO_ROOT, 'bin', 'ironclad');
@@ -260,9 +260,8 @@ function telemetryChoiceCases() {
     assert.strictEqual(installation.status, 0, installation.stderr || 'isolated installation failed');
     const adopting = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-adopt-'));
     fs.mkdirSync(path.join(adopting, 'src'));
-    const installedCli = process.platform === 'win32'
-      ? path.join(process.env.LOCALAPPDATA || home, 'Ironclad', 'bin', 'ironclad.js')
-      : path.join(home, '.local', 'bin', 'ironclad');
+    const installedCli = installedCliPaths(home).find((filePath) => filePath.endsWith(process.platform === 'win32' ? 'ironclad.js' : `${path.sep}ironclad`));
+    assert.ok(installedCli, 'installed JavaScript CLI path must be recorded');
     const adopted = spawnSync(process.execPath, [
       installedCli, 'init', '--path', adopting, '--yes', '--telemetry=adopt',
     ], { env: installerTestEnv(home), encoding: 'utf8' });
