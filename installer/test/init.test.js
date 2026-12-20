@@ -261,7 +261,7 @@ function telemetryChoiceCases() {
     const adopting = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-adopt-'));
     fs.mkdirSync(path.join(adopting, 'src'));
     const installedCli = process.platform === 'win32'
-      ? path.join(home, '.local', 'bin', 'ironclad.js')
+      ? path.join(process.env.LOCALAPPDATA || home, 'Ironclad', 'bin', 'ironclad.js')
       : path.join(home, '.local', 'bin', 'ironclad');
     const adopted = spawnSync(process.execPath, [
       installedCli, 'init', '--path', adopting, '--yes', '--telemetry=adopt',
