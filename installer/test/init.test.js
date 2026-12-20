@@ -260,8 +260,11 @@ function telemetryChoiceCases() {
     assert.strictEqual(installation.status, 0, installation.stderr || 'isolated installation failed');
     const adopting = fs.mkdtempSync(path.join(os.tmpdir(), 'ironclad-adopt-'));
     fs.mkdirSync(path.join(adopting, 'src'));
+    const installedCli = process.platform === 'win32'
+      ? path.join(home, '.local', 'bin', 'ironclad.js')
+      : path.join(home, '.local', 'bin', 'ironclad');
     const adopted = spawnSync(process.execPath, [
-      path.join(home, '.local', 'bin', 'ironclad'), 'init', '--path', adopting, '--yes', '--telemetry=adopt',
+      installedCli, 'init', '--path', adopting, '--yes', '--telemetry=adopt',
     ], { env: installerTestEnv(home), encoding: 'utf8' });
     assert.strictEqual(adopted.status, 0, adopted.stderr);
     assert.match(adopted.stdout, /Template files to copy/);
